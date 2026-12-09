@@ -1,0 +1,200 @@
+# -*- coding: utf-8 -*-
+"""
+MASS-Kalkan | detection_engine/hybrid_detector.py   [Erol Ergün]
+Baseline (yalnızca tüketim) vs MASS-Kalkan hibrit RandomForest; DTR-gruplu 5-katlı çapraz
+doğrulama, metrikler ve outputs/kanit_grafigi.png.
+(Önceki 2_engine_benchmark.py içindeki mantık AYNEN taşınmıştır.)
+
+Çalıştırma: python -m detection_engine.hybrid_detector [--robustness]
+"""
+import itertools  # noqa: F401
+import json
+from pathlib import Path
+
+import joblib
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import confusion_matrix, f1_score, precision_score, recall_score
+from sklearn.model_selection import GroupKFold
+
+from data_governance import telemetry_generator as gen
+from detection_engine.feature_extractor import (  # noqa: F401  (yeniden dışa aktarım)
+    BALANCE_FEATURES, CONS_FEATURES, HYBRID_FEATURES, NET_FEATURES, extract_features)
+from red_team import fdia_attack_simulator as sim
+
+HERE = Path(__file__).resolve().parents[1]      # depo kökü (data/ ve outputs/ burada)
+
+
+def infer_vector(r):
+    """Tespit edilen vakada, kanıt izlerinden saldırı vektörünü atfeder."""
+    if r["optical_fail_cnt"] >= 1 and r["zero_hour_frac"] > 0.2:
+        return "OPTICAL_PORT_TAMPER"
+    if r["replay_cnt"] >= 2 and r["nonce_cnt"] >= 2:
+        return "OSOS_PACKET_REPLAY"
+    if r["drift_days_gt120"] >= 3:
+        return "TARIFF_TIME_SHIFT"
+    if r["in_best_subset"] == 1 and r["drop_ratio"] > 0.10:
+        return "SKTT_3000_EVASION"
+    return "BILINMEYEN_FDIA"
+
+
+def make_model():
+    return RandomForestClassifier(n_estimators=300, min_samples_leaf=2, max_features=0.5,
+                                  class_weight="balanced_subsample",
+                                  random_state=gen.SEED, n_jobs=-1)
+
+
+# ------------------------------------------------------------------- değerlendirme
+def metrics(y, p):
+    tn, fp, fn, tp = confusion_matrix(y, p, labels=[0, 1]).ravel()
+    return {"precision": precision_score(y, p, zero_division=0),
+            "recall": recall_score(y, p, zero_division=0),
+            "f1": f1_score(y, p, zero_division=0),
+            "fpr": fp / (fp + tn), "tp": int(tp), "fp": int(fp),
+            "fn": int(fn), "tn": int(tn)}
+
+
+def oof_predict(X, y, groups, n_splits=5):
+    proba = np.zeros(len(y))
+    for tr, te in GroupKFold(n_splits=n_splits).split(X, y, groups):
+        m = make_model().fit(X.iloc[tr], y[tr])
+        proba[te] = m.predict_proba(X.iloc[te])[:, 1]
+    return proba
+
+
+def plot_chart(res, path, n_att, n_ben, n_norm):
+    base, hyb = res["baseline"], res["mass_kalkan"]
+    labels = ["Precision", "Recall", "F1-Score", "False Positive Rate\n(düşük = iyi)"]
+    keys = ["precision", "recall", "f1", "fpr"]
+    b = [base[k] * 100 for k in keys]; h = [hyb[k] * 100 for k in keys]
+    x = np.arange(4); w = 0.36
+    plt.rcParams["font.family"] = "DejaVu Sans"
+    fig, ax = plt.subplots(figsize=(12, 6.6), dpi=200, facecolor="white")
+    ax.set_facecolor("white")
+    c1, c2 = "#9AA5B1", "#0B6E99"
+    b1 = ax.bar(x - w / 2, b, w, color=c1, label="Sadece Tüketim Analizi (Klasik)")
+    b2 = ax.bar(x + w / 2, h, w, color=c2, label="MASS-Kalkan (Tüketim + Ağ Logu Korelasyonu)")
+    for bars in (b1, b2):
+        for r in bars:
+            ax.text(r.get_x() + r.get_width() / 2, r.get_height() + 1.2,
+                    f"%{r.get_height():.1f}", ha="center", va="bottom",
+                    fontsize=13, fontweight="bold", color="#1F2933")
+    ax.set_xticks(x); ax.set_xticklabels(labels, fontsize=13)
+    ax.set_ylim(0, 118); ax.set_yticks(range(0, 101, 20))
+    ax.set_yticklabels([f"%{v}" for v in range(0, 101, 20)], fontsize=11)
+    ax.yaxis.grid(True, color="#E4E7EB"); ax.set_axisbelow(True)
+    for s in ("top", "right"):
+        ax.spines[s].set_visible(False)
+    ax.legend(loc="upper center", ncol=2, frameon=False, fontsize=12, bbox_to_anchor=(0.5, 1.0))
+    fig.suptitle("MASS-Kalkan: Sahte Veri Enjeksiyonu (FDIA) Tespit Başarımı",
+                 fontsize=18, fontweight="bold", x=0.5, y=0.985)
+    ax.set_title(f"{n_att + n_ben + n_norm} sayaç: {n_att} saldırı + {n_ben} masum tatil anomalisi + "
+                 f"{n_norm} normal  |  5-katlı trafo-gruplu çapraz doğrulama  |  sentetik MASS verisi",
+                 fontsize=10.5, color="#52606D", pad=22)
+    fig.tight_layout(rect=(0, 0, 1, 0.96))
+    fig.savefig(path, facecolor="white")
+    plt.close(fig)
+
+
+def get_or_train_model(datadir=None, outdir=None):
+    """Demo için: kayıtlı modeli yükler, yoksa veri üretip eğitir."""
+    datadir = Path(datadir or HERE / "data"); outdir = Path(outdir or HERE / "outputs")
+    mp = outdir / "model_hibrit.joblib"
+    if mp.exists():
+        return joblib.load(mp)
+    if not (datadir / "meters.csv").exists():
+        gen.write_dataset(sim.simulate_world(), datadir)
+    return train_and_save(gen.load_world(datadir), mp)
+
+
+def train_and_save(world, path):
+    X = extract_features(world)
+    y = (~world["labels"].label.isin(["NORMAL", gen.BENIGN])).astype(int).values
+    bundle = {"hybrid": make_model().fit(X[HYBRID_FEATURES], y),
+              "baseline": make_model().fit(X[CONS_FEATURES], y)}
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(bundle, path)
+    return bundle
+
+
+def main():
+    datadir, outdir = HERE / "data", HERE / "outputs"
+    outdir.mkdir(exist_ok=True)
+    if not (datadir / "meters.csv").exists():
+        print("Veri bulunamadı, 1_fdia_red_team.py mantığıyla üretiliyor...")
+        gen.write_dataset(sim.simulate_world(), datadir)
+    world = gen.load_world(datadir)
+    lab = world["labels"]
+    X = extract_features(world)
+    y = (~lab.label.isin(["NORMAL", gen.BENIGN])).astype(int).values
+    groups = world["meters"].dtr_idx.values
+
+    p_base = oof_predict(X[CONS_FEATURES], y, groups)
+    p_hyb = oof_predict(X[HYBRID_FEATURES], y, groups)
+    pred_b, pred_h = (p_base >= 0.5).astype(int), (p_hyb >= 0.5).astype(int)
+
+    n_att = int(y.sum()); n_ben = int((lab.label == gen.BENIGN).sum())
+    n_norm = int((lab.label == "NORMAL").sum())
+    res = {"baseline": metrics(y, pred_b), "mass_kalkan": metrics(y, pred_h)}
+    res["dataset"] = {"meters": len(y), "attacks": n_att, "benign_vacation": n_ben,
+                      "normal": n_norm, "cv": "GroupKFold(5) by DTR", "synthetic": True}
+    res["per_vector_recall"] = {
+        v: {"baseline": float(pred_b[lab.label == v].mean()),
+            "mass_kalkan": float(pred_h[lab.label == v].mean())}
+        for v in gen.ATTACKS}
+    ben = lab.label == gen.BENIGN
+    res["benign_vacation_false_alarms"] = {"baseline": int(pred_b[ben].sum()),
+                                           "mass_kalkan": int(pred_h[ben].sum()), "of": n_ben}
+    (outdir / "metrics.json").write_text(json.dumps(res, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    det = pd.DataFrame({"meter_id": lab.meter_id, "gercek_etiket": lab.label, "y_true": y,
+                        "p_baseline": p_base.round(4), "p_hybrid": p_hyb.round(4),
+                        "pred_baseline": pred_b, "pred_hybrid": pred_h})
+    det["tahmin_vektor"] = [infer_vector(X.iloc[i]) if pred_h[i] else "" for i in range(len(y))]
+    det.to_csv(outdir / "detections.csv", index=False)
+    X.insert(0, "meter_id", lab.meter_id.values)
+    X.to_csv(outdir / "features.csv", index=False, float_format="%.5f")
+    plot_chart(res, outdir / "kanit_grafigi.png", n_att, n_ben, n_norm)
+    train_and_save(world, outdir / "model_hibrit.joblib")
+
+    pr = lambda m: (f"P=%{m['precision']*100:5.1f}  R=%{m['recall']*100:5.1f}  "
+                    f"F1=%{m['f1']*100:5.1f}  FPR=%{m['fpr']*100:4.1f}  "
+                    f"(TP={m['tp']} FP={m['fp']} FN={m['fn']} TN={m['tn']})")
+    print("Benchmark tamamlandı")
+    print("  Baseline (sadece tüketim):", pr(res["baseline"]))
+    print("  MASS-Kalkan (hibrit)     :", pr(res["mass_kalkan"]))
+    print("  Vektör bazlı recall      :")
+    for v, d in res["per_vector_recall"].items():
+        print(f"    {v:22s} baseline %{d['baseline']*100:5.1f} | MASS-Kalkan %{d['mass_kalkan']*100:5.1f}")
+    b = res["benign_vacation_false_alarms"]
+    print(f"  Masum tatil yanlış alarm : baseline {b['baseline']}/{b['of']} | MASS-Kalkan {b['mass_kalkan']}/{b['of']}")
+    print(f"  Grafik: {outdir / 'kanit_grafigi.png'}")
+
+
+def robustness():
+    """Farklı rastgele tohumlar ve trafo ölçüm gürültüsü için tekrar eden deney (isteğe bağlı)."""
+    rows = []
+    for nz, seeds in [(0.010, [2026, 11, 12, 13, 14]), (0.005, [2026, 11]), (0.020, [2026, 11])]:
+        for sd in seeds:
+            w = sim.simulate_world(sd, nz)
+            X = extract_features(w)
+            y = (~w["labels"].label.isin(["NORMAL", gen.BENIGN])).astype(int).values
+            g = w["meters"].dtr_idx.values
+            mh = metrics(y, (oof_predict(X[HYBRID_FEATURES], y, g) >= 0.5).astype(int))
+            mb = metrics(y, (oof_predict(X[CONS_FEATURES], y, g) >= 0.5).astype(int))
+            rows.append({"dtr_noise_sd": nz, "seed": sd, "hybrid_f1": mh["f1"], "hybrid_fpr": mh["fpr"],
+                         "baseline_f1": mb["f1"], "baseline_fpr": mb["fpr"]})
+            print(rows[-1], flush=True)
+    df = pd.DataFrame(rows)
+    print(df.groupby("dtr_noise_sd")[["hybrid_f1", "hybrid_fpr", "baseline_f1", "baseline_fpr"]].agg(["mean", "std"]).round(3))
+    (HERE / "outputs").mkdir(exist_ok=True)
+    df.to_csv(HERE / "outputs" / "robustness.csv", index=False)
+
+
+if __name__ == "__main__":
+    import sys
+    robustness() if "--robustness" in sys.argv else main()

@@ -1,0 +1,53 @@
+{
+  "baseline": {
+    "precision": 0.7746478873239436,
+    "recall": 0.6875,
+    "f1": 0.7284768211920529,
+    "fpr": 0.022222222222222223,
+    "tp": 55,
+    "fp": 16,
+    "fn": 25,
+    "tn": 704
+  },
+  "mass_kalkan": {
+    "precision": 0.9259259259259259,
+    "recall": 0.9375,
+    "f1": 0.9316770186335404,
+    "fpr": 0.008333333333333333,
+    "tp": 75,
+    "fp": 6,
+    "fn": 5,
+    "tn": 714
+  },
+  "dataset": {
+    "meters": 800,
+    "attacks": 80,
+    "benign_vacation": 32,
+    "normal": 688,
+    "cv": "GroupKFold(5) by DTR",
+    "synthetic": true
+  },
+  "per_vector_recall": {
+    "SKTT_3000_EVASION": {
+      "baseline": 0.5,
+      "mass_kalkan": 0.75
+    },
+    "OSOS_PACKET_REPLAY": {
+      "baseline": 0.25,
+      "mass_kalkan": 1.0
+    },
+    "OPTICAL_PORT_TAMPER": {
+      "baseline": 1.0,
+      "mass_kalkan": 1.0
+    },
+    "TARIFF_TIME_SHIFT": {
+      "baseline": 1.0,
+      "mass_kalkan": 1.0
+    }
+  },
+  "benign_vacation_false_alarms": {
+    "baseline": 0,
+    "mass_kalkan": 0,
+    "of": 32
+  }
+}

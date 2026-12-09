@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+*.joblib
+
+# Üretilen veri (run_pipeline.py yeniden üretir)
+data/*.csv
+data/*.csv.gz
+
+# Adli çıktılar: yalnızca 2 örnek HTML rapor repoda görünür
+outputs/adli_delil_VAKA_*.json
+outputs/adli_rapor_VAKA_*.html
+!outputs/adli_rapor_VAKA_0001.html
+!outputs/adli_rapor_VAKA_0002.html
+outputs/features.csv
+outputs/detections.csv

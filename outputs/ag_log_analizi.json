@@ -1,0 +1,13 @@
+{
+  "kural_isabet_orani": {
+    "OSOS_PACKET_REPLAY": 1.0,
+    "OPTICAL_PORT_TAMPER": 1.0,
+    "TARIFF_TIME_SHIFT": 1.0
+  },
+  "masum_ve_normal_yanlis_isabet": {
+    "sayac": 720,
+    "en_az_bir_alarm": 0,
+    "masum_tatil_alarm": 0
+  },
+  "sktt_vektoru_not": "SKTT_3000_EVASION ağ izi bırakmaz; yalnızca tüketim + trafo enerji dengesiyle yakalanır."
+}

@@ -1,0 +1,26 @@
+{
+  "surum": "1.0-poc",
+  "aciklama": "OSOS/MASS ağ ve port logu kural eşikleri. Eşikler bu PoC'nin sentetik verisine göre kalibre edilmiştir; bir standardın değeri DEĞİLDİR.",
+  "analiz_penceresi_gun": 15,
+  "kurallar": {
+    "REPLAY_NONCE": {
+      "vektor": "OSOS_PACKET_REPLAY",
+      "min_replay_gun": 2,
+      "min_nonce_gun": 2,
+      "ilgili_kavram": "DLMS/COSEM güvenli oturumlarında invocation counter / nonce tekrarı (replay işareti)"
+    },
+    "OPTICAL_PORT_AUTH": {
+      "vektor": "OPTICAL_PORT_TAMPER",
+      "min_auth_fail": 1,
+      "min_sifir_saat_orani": 0.1,
+      "ilgili_kavram": "Yetkisiz optik port / RS-485 erişim denemesi + ardından tüketimin sıfırlanması"
+    },
+    "CLOCK_DRIFT": {
+      "vektor": "TARIFF_TIME_SHIFT",
+      "esik_sn": 120,
+      "min_gun": 3,
+      "ilgili_kavram": "Sayaç saati kayması: puant/gece tarife dilimlerinin yanlış atanmasına yol açar"
+    }
+  },
+  "not": "Paket gecikmesi (latency) bu sentetik veri setinde üretilmediği için kural motoru saat kayması (clock_drift_sec) üzerinden çalışır."
+}
