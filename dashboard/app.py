@@ -90,6 +90,72 @@ def show_html(h, height):
         components.html(h, height=height, scrolling=True)
 
 
+def explain(res, vec, is_att, daily_r, daily_t, exp, x, w):
+    """Teknik bilgisi olmayanlar için sade anlatım (Markdown)."""
+    key_r = res["key"]
+    rep_s, tru_s, exp_s = daily_r[W:].sum(), daily_t[W:].sum(), exp[W:].sum()
+    gap = tru_s - rep_s
+    hol = ", ".join(str(w["days"][d].date()) for d in range(W, D) if w["holiday"][d]) or "yok"
+    story = {
+        "SKTT_3000_EVASION": (f"Bir saldırgan, evin yıllık tüketimi **3.000 kWh** sınırını aşmasın diye sayacın merkeze gönderdiği rakamı "
+                              f"**%25-35 küçülttü**. Ev 15 günde gerçekte **{tru_s:.0f} kWh** harcadı ama merkeze **{rep_s:.0f} kWh** göründü "
+                              f"(**{gap:.0f} kWh** eksik). Amaç, kanunun getireceği sınırın altında kalmak."),
+        "OSOS_PACKET_REPLAY": (f"Saldırgan, sayacın **eski ve düşük tüketimli kayıtlarını tekrar tekrar** merkeze gönderdi (fotokopi gibi). "
+                               f"Ev gerçekte **{tru_s:.0f} kWh** harcadı, merkeze **{rep_s:.0f} kWh** göründü."),
+        "OPTICAL_PORT_TAMPER": (f"Saldırgan sayacın **optik/RS-485 portuna** yetkisiz bağlandı ve okumayı **sıfıra** çekti. Ev tüketmeye devam etti "
+                                f"(**{tru_s:.0f} kWh**) ama merkeze neredeyse hiçbir şey (**{rep_s:.0f} kWh**) gitmedi."),
+        "TARIFF_TIME_SHIFT": (f"Saldırgan sayacın **saatini kaydırdı**. Pahalı akşam saatlerindeki (17-22) tüketim, ucuz gece saatleri (00-06) gibi "
+                              f"kaydedildi. **Toplam kWh neredeyse aynı** ({rep_s:.0f} ve {tru_s:.0f}) ama fatura düşer; bu yüzden toplamlara bakan "
+                              f"basit kontroller bunu kaçırır."),
+        "BENIGN_VACATION": (f"Bu **saldırı değil**. Hane Noel tatiline gitmiş, gerçekten az elektrik harcamış (**{tru_s:.0f} kWh**, normalde "
+                            f"**{exp_s:.0f} kWh**). Düşüş gerçek ve masum."),
+    }[key_r]
+    if is_att:
+        verdict = (f"Sistem bunu **saldırı** olarak işaretledi (olasılık %{res['p_h']*100:.0f}) ve faturalandırmayı **durdurdu (karantina)**. "
+                   f"Atfedilen yöntem: **{TR.get(vec, vec)}**.")
+    elif key_r == gen.BENIGN:
+        verdict = "Sistem bunu **saldırı saymadı**. Çünkü ağ kayıtları temiz ve trafodaki enerji de aynı oranda düştü: düşüşün sebebi fiziksel, siber değil."
+    else:
+        verdict = "Sistem bu sayaçta bir saldırı bulamadı (yanlış negatif)."
+    how = {
+        "SKTT_3000_EVASION": "Sayacın raporu düştü, ama **trafo** (mahalleyi besleyen büyük cihaz) aynı enerjiyi vermeye devam etti. Trafodan çıkan ile sayaçların toplamı tutmayınca 'bir yerde enerji kayıp' denir. Bu yöntemi yakalamak en zor olanıdır (bizim sistemde %35).",
+        "OSOS_PACKET_REPLAY": "Ağ kayıtlarında aynı paketin tekrar geldiği (**replay**) ve tek kullanımlık doğrulama kodunun (**nonce**) hatalı olduğu görüldü.",
+        "OPTICAL_PORT_TAMPER": "Ağ kaydında **optik porttan yetkisiz giriş denemesi** var ve gün boyu okumalar sıfır.",
+        "TARIFF_TIME_SHIFT": "Sayacın saati sunucunun saatinden **2 dakikadan fazla** sapmış (saat kayması). Normal sayaçlarda bu sapma birkaç saniyedir.",
+        "BENIGN_VACATION": "Hava ve tatil bilgisi de yardım eder: tatil günlerinde tüketimin değişmesi beklenen bir şeydir.",
+    }[key_r]
+    return f"""
+#### 🧒 Sade anlatım
+
+**1) Ne oldu?**
+{story}
+
+**2) Sistem ne karar verdi?**
+{verdict}
+
+**3) Nasıl anladı?**
+{how}
+
+**4) Grafiği nasıl okurum?**
+- **Gri kesikli çizgi:** Bu evin normalde harcamasını beklediğimiz miktar.
+- **Yeşil noktalı çizgi:** Evin **gerçekte** harcadığı.
+- **Mavi çizgi:** Sayacın merkeze **bildirdiği**. Yeşil ile mavi ayrılıyorsa biri yalan söylüyor demektir.
+- **Kırmızı noktalar:** Bildirilen ile gerçek arasındaki fark, yani yakalanan sahtecilik.
+- **Sarı bant:** Resmî tatil günü ({hol}).
+- **Pembe çizgi:** O günkü Londra sıcaklığı. Soğukta herkes daha çok ısıtır, bu yüzden tüketim normal olarak artar; sistem bunu saldırı sanmasın diye hava durumuna bakar.
+
+**5) 'Kanıt özeti' satırındaki terimler**
+- **Tüketim düşüşü %{x.drop_ratio*100:.0f}:** Rapor, beklenenden yüzde kaç düşük (eksi işaret = beklenenden *yüksek*).
+- **replay/nonce {int(x.replay_cnt)}/{int(x.nonce_cnt)}:** Tekrar oynatılan paket sayısı / hatalı tek kullanımlık kod sayısı. 0 olması normaldir.
+- **Optik port ihlali {int(x.optical_fail_cnt)}:** Sayacın fiziksel portuna yetkisiz erişim denemesi.
+- **Maks saat kayması {x.max_clock_drift:.0f} sn:** Sayaç saati ile sunucu saati farkı. 120 sn üstü şüphelidir.
+- **Trafo enerji açığı z={x.dtr_gap_z:.1f}:** Trafodan çıkan enerji ile sayaç toplamı arasındaki fark, normal gürültünün kaç katı. Yaklaşık 3'ün üstü şüphelidir.
+
+**6) Neden önemli?**
+Sayaç kendi başına doğru söylemeyebilir. Sistem tek başına sayaca değil, **trafo + ağ kayıtları + hava/tatil** birlikte bakarak karar verir ve bu delili değiştirilemez bir zincire kaydeder.
+"""
+
+
 # --------------------------------------------------------------------------- önbellek
 @st.cache_resource
 def get_model():
@@ -258,7 +324,7 @@ with tab_live:
 with tab_lab:
     st.caption("Tek bir gerçek Londra sayacına seçilen saldırıyı enjekte edin; iki modelin kararını ve adli delil kartını canlı görün. "
                "Saldırı bellekteki kopyaya uygulanır, gerçek sistemle bağlantı yoktur.")
-    lc, rc = st.columns([1, 3])
+    lc, rc, ex = st.columns([1.05, 3, 2])
     with lc:
         key = st.radio("Senaryo", list(SCENARIOS), format_func=SCENARIOS.get)
         go = st.button("⚡ Enjekte et ve analiz et", type="primary", width="stretch")
@@ -291,7 +357,8 @@ with tab_lab:
             vec = eng.infer_vector(res["xi"]) if is_att else ""
             m = w["meters"].iloc[i]
             st.markdown(f"#### Sayaç `{m.serial_no}` · {m.subscriber_type} · {m.dtr_id}")
-            k = st.columns(4)
+            _r1, _r2 = st.columns(2), st.columns(2)
+            k = [*_r1, *_r2]
             k[0].markdown(card("MASS-Kalkan kararı", "🚨 SALDIRI" if is_att else "✅ TEMİZ", f"olasılık %{res['p_h']*100:.1f}",
                                "red" if is_att else "green"), unsafe_allow_html=True)
             k[1].markdown(card("Klasik model kararı", "🚨 SALDIRI" if res["p_b"] >= .5 else "✅ TEMİZ",
@@ -362,6 +429,11 @@ with tab_lab:
                 st.success("Delil kartı mühürlendi ve zincire eklendi → **🔐 Adli Bilişim** sekmesinde görüntüleyin.")
             else:
                 st.info("Saldırı tespit edilmedi → karantina ve delil paketi yok.")
+    with ex:
+        if res:
+            st.markdown(explain(res, vec, is_att, daily_r, daily_t, exp, res["xi"], res["w"]))
+        else:
+            st.markdown("#### 🧒 Sade anlatım\nSolda bir senaryo seçip **Enjekte et** düğmesine basınca burada, sonucun ne anlama geldiği günlük dille anlatılır.")
 
 
 # =========================================================================== 3) MODEL KARŞILAŞTIRMA
