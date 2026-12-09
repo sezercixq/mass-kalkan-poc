@@ -107,7 +107,10 @@ def get_or_train_model(datadir=None, outdir=None):
     datadir = Path(datadir or HERE / "data"); outdir = Path(outdir or HERE / "outputs")
     mp = outdir / "model_hibrit.joblib"
     if mp.exists():
-        return joblib.load(mp)
+        try:
+            return joblib.load(mp)
+        except Exception as exc:        # başka bir ortamda (sklearn/Python sürümü) üretilmiş model: yeniden eğit
+            print(f"[uyarı] kayıtlı model okunamadı ({type(exc).__name__}); yeniden eğitiliyor.")
     if not (datadir / "meters.csv").exists():
         gen.write_dataset(sim.simulate_world(), datadir)
     return train_and_save(gen.load_world(datadir), mp)
