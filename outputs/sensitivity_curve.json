@@ -1,0 +1,61 @@
+{
+  "aciklama": "Raporun analiz penceresi boyunca %s kadar aşağı ölçeklenmesi; yakalama oranı (olasılık>=0.5)",
+  "seviyeler": [
+    {
+      "olcekleme": 0.05,
+      "hibrit": 0.0125,
+      "klasik": 0.03125,
+      "n": 160,
+      "hibrit_fpr": 0.0
+    },
+    {
+      "olcekleme": 0.1,
+      "hibrit": 0.05625,
+      "klasik": 0.04375,
+      "n": 160,
+      "hibrit_fpr": 0.0
+    },
+    {
+      "olcekleme": 0.15,
+      "hibrit": 0.20625,
+      "klasik": 0.13125,
+      "n": 160,
+      "hibrit_fpr": 0.0
+    },
+    {
+      "olcekleme": 0.2,
+      "hibrit": 0.43125,
+      "klasik": 0.18125,
+      "n": 160,
+      "hibrit_fpr": 0.0
+    },
+    {
+      "olcekleme": 0.25,
+      "hibrit": 0.8,
+      "klasik": 0.33125,
+      "n": 160,
+      "hibrit_fpr": 0.0
+    },
+    {
+      "olcekleme": 0.3,
+      "hibrit": 0.9125,
+      "klasik": 0.4,
+      "n": 160,
+      "hibrit_fpr": 0.0
+    },
+    {
+      "olcekleme": 0.35,
+      "hibrit": 0.94375,
+      "klasik": 0.44375,
+      "n": 160,
+      "hibrit_fpr": 0.0
+    },
+    {
+      "olcekleme": 0.4,
+      "hibrit": 0.9625,
+      "klasik": 0.4625,
+      "n": 160,
+      "hibrit_fpr": 0.0
+    }
+  ]
+}

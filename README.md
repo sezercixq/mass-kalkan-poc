@@ -199,3 +199,16 @@ Her vaka için `H_n = SHA256(kanonik_JSON(kayıt_n + H_(n-1)))`; bir bayt deği�
 
 ## Veri kaynağı
 Smart Meters in London: UK Power Networks / Low Carbon London projesi (açık veri). Hava: DarkSky. Eğitim ve savunma araştırması amaçlıdır.
+
+## Duyarlılık analizi: en az ne kadarını yakalıyoruz?
+
+`python -m red_team.sensitivity` (çıktı: `outputs/sensitivity_curve.json`, dashboard'da Saldırı Simülasyonu sekmesi).
+Gerçek Londra evlerinin raporu analiz penceresi boyunca %5-%40 aşağı ölçeklenir (her trafodan bir sayaç, 2 tekrar, seviye başına 160 sayaç).
+
+| Ölçekleme | %5 | %10 | %15 | %20 | %25 | %30 | %35 | %40 |
+|---|---|---|---|---|---|---|---|---|
+| Sadece tüketim | 3 | 4 | 13 | 18 | 33 | 40 | 44 | 46 |
+| MASS-Kalkan hibrit | 1 | 6 | 21 | 43 | 80 | 91 | 94 | 96 |
+
+Dürüst sınır: %15 ve altındaki küçük ve sabırlı ölçekleme kör noktadır. Model eğitimde yalnızca %25-35 aralığını gördü; test edilen sayaçlar eğitimde normal örnek olduğu için sonuç temkinlidir.
+

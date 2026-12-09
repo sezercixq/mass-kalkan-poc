@@ -402,7 +402,7 @@ with tab_live:
     fpr_rb = (read_json(OUT / "robust_metrics.json") or {}).get("model_B_arti_kural_fizik", {}).get("fpr")
     st.caption("Son 15 günlük gerçek Londra penceresi gün gün yeniden oynatılır. Not: bu gösterimde model aynı 800 sayaçla eğitilmiştir; "
                "resmî başarım ölçümü Model & ROBUST Kıyaslama sekmesindeki DTR-gruplu çapraz doğrulamadır.")
-    c1, c2, c3, c4 = st.columns([1, 1, 1, 2.4])
+    c1, c2, c3, c4, c5 = st.columns([1, 1, 1, 2, 1.3])
     if c1.button("Duraklat" if S.playing else "Başlat", type="primary", width="stretch"):
         if not S.playing and S.t >= NW - 1:
             S.t = -1
@@ -416,6 +416,9 @@ with tab_live:
         st.rerun()
     with c4:
         S.speed = st.select_slider("Oynatma hızı (saniye/gün)", options=[0.5, 1.0, 1.5, 2.0, 3.0], value=S.speed)
+    with c5:
+        S.price = st.number_input("Birim fiyat varsayımı (TL/kWh)", min_value=0.5, max_value=20.0, value=float(S.get("price", 3.0)),
+                                  step=0.5)
 
     @st.fragment(run_every=(S.speed if S.playing else None))
     def live_panel():
@@ -442,6 +445,28 @@ with tab_live:
         k[2].markdown(card("Klasik Model Alarmı", f"{len(bl)}", "yalnızca tüketime bakar"), unsafe_allow_html=True)
         k[3].markdown(card("Yanlış Alarm Oranı", f"%{(fpr_rb or 0.0014) * 100:.1f}",
                            f"ROBUST çapraz doğrulama · canlıda {fp_mk} (eğitim içi)"), unsafe_allow_html=True)
+        st.write("")
+
+        # ---- önlenen kayıp (simülasyondan; gerçek sistemde etiket yoktur)
+        cutd = W + t
+        def gap_kwh(ix):
+            if t < 0 or len(ix) == 0:
+                return 0.0
+            return float(lw["true"][ix, W:cutd + 1].sum() - lw["reported"][ix, W:cutd + 1].sum())
+        rec_kwh = max(gap_kwh(mk.i.values.astype(int)), 0.0)
+        miss_ix = ldf[ldf.lab.isin(gen.ATTACKS) & (ldf.p_mk < .5)].i.values.astype(int)
+        miss_kwh = max(gap_kwh(miss_ix), 0.0)
+        tr_ = lambda v: f"{v:,.0f}".replace(",", ".")
+        price = float(S.get("price", 3.0))
+        q = st.columns(3)
+        q[0].markdown(card("Telafi edilen kayıp", f"{tr_(rec_kwh)} kWh", "karantinaya alınan sayaçlarda raporlanan ile gerçek tüketim farkı"),
+                      unsafe_allow_html=True)
+        q[1].markdown(card("Telafi edilen kayıp (TL)", f"{tr_(rec_kwh * price)} TL", f"{price:.1f} TL/kWh varsayımıyla; simülasyon verisi"),
+                      unsafe_allow_html=True)
+        q[2].markdown(card("Kaçan kayıp", f"{tr_(miss_kwh)} kWh", f"{tr_(miss_kwh * price)} TL · yakalanamayan saldırılar", alert=miss_kwh > 0),
+                      unsafe_allow_html=True)
+        st.caption("Kayıp, saldırı enjeksiyonundan bilinen gerçek tüketimle hesaplanır (gerçek sistemde bu etiket yoktur). "
+                   "Tarife kaydırmada toplam kWh değişmediği için bu kart onun parasal etkisini içermez.")
         st.write("")
 
         left, right = st.columns([2.2, 1])
@@ -621,20 +646,55 @@ with tab_lab:
     st.markdown("##### Senaryo Göstergeleri ve Karar Referans Tablosu")
     ref = pd.DataFrame([
         ("SKTT 3.000 kWh limit kaçırma", "Sayaç raporu %25-35 düşük; trafo çıkışı düşmez (enerji açığı)", "Log temiz kalabilir (sessiz saldırı)",
-         "Düşüş kalıcı ve her gün tekrar eder; trafo ile sayaç toplamı tutmaz", "Alarm, karantina"),
+         "Düşüş kalıcı ve her gün tekrar eder; trafo ile sayaç toplamı tutmaz", "Alarm"),
         ("OSOS paket tekrarı (replay)", "Tüketim, eski düşük profilin kopyası", "replay_flag ve nonce_error",
-         "Aynı paket tekrar gelir; normalde sıfırdır", "Alarm, karantina"),
+         "Aynı paket tekrar gelir; normalde sıfırdır", "Alarm"),
         ("Optik / RS-485 port müdahalesi", "Okuma sıfıra çekilir, trafo enerji vermeye devam eder", "optical_port_auth_fail",
-         "Normalde yetkisiz port erişimi yoktur", "Alarm, karantina"),
+         "Normalde yetkisiz port erişimi yoktur", "Alarm"),
         ("Tarife saati kaydırma", "Toplam kWh aynı; puant tüketimi geceye kayar", "clock_drift_sec > 120",
-         "Normal saat sapması birkaç saniyedir", "Alarm, karantina"),
+         "Normal saat sapması birkaç saniyedir", "Alarm"),
         ("Meşru tüketim düşüşü (Noel tatili)", "Tüketim düşer; trafo da aynı oranda düşer; resmî tatil", "Log temiz",
-         "Düşüşün sebebi fiziksel, siber değil", "Normal, alarm yok"),
+         "Düşüşün sebebi fiziksel, siber değil", "Normal"),
         ("Yalnız siber olay (tüketim normal)", "Tüketim ve trafo dengesi normal", "Tek seferlik optik port / nonce uyarısı",
-         "Log ile fiziksel veri çelişmez; fatura etkilenmez", "Log uyarısı, karantina yok"),
+         "Log ile fiziksel veri çelişmez; fatura etkilenmez", "Yalnız uyarı"),
     ], columns=["Senaryo", "Fiziksel Gösterge", "Siber/Log Göstergesi", "Olağan Durumdan Farkı", "Karar"])
     st.dataframe(ref, hide_index=True, width="stretch",
                  column_config={"Karar": st.column_config.TextColumn("Karar", width="medium")})
+
+    # ---- duyarlılık: en az ne kadarını yakalıyoruz?
+    st.markdown("##### En az ne kadarını yakalıyoruz? (Duyarlılık analizi)")
+    curve = S.get("curve") or read_json(OUT / "sensitivity_curve.json")
+    if st.button("Eğriyi bu makinede yeniden hesapla", key="recalc"):
+        from red_team import sensitivity as sens
+        bar = st.progress(0.0, text="Hesaplanıyor")
+        curve = sens.compute(models=models, clean=clean, progress=lambda v: bar.progress(v, text="Hesaplanıyor"))
+        bar.empty()
+        S.curve = curve
+    if not curve:
+        st.info("outputs/sensitivity_curve.json yok. Yukarıdaki düğmeyle hesaplayın ya da `python -m red_team.sensitivity` çalıştırın.")
+    else:
+        lv = curve["seviyeler"]
+        xs = [r["olcekleme"] * 100 for r in lv]
+        fig = go.Figure()
+        fig.add_vrect(x0=25, x1=35, fillcolor="rgba(0,82,204,0.07)", line_width=0, layer="below",
+                      annotation_text="modelin eğitimde gördüğü aralık", annotation_position="top left")
+        fig.add_trace(go.Scatter(x=xs, y=[r["klasik"] * 100 for r in lv], name="Sadece Tüketim", mode="lines+markers",
+                                 line=dict(color="#94A3B8", width=2.2)))
+        fig.add_trace(go.Scatter(x=xs, y=[r["hibrit"] * 100 for r in lv], name="MASS-Kalkan Hibrit", mode="lines+markers",
+                                 line=dict(color=BLUE, width=2.8)))
+        fig.update_layout(title="Raporlanan tüketim ne kadar düşürülürse yakalanıyor? (yakalama oranı %)",
+                          xaxis=dict(title="Aşağı ölçekleme (%)", gridcolor=GRID, dtick=5),
+                          yaxis=dict(title="Yakalama oranı (%)", range=[0, 105], gridcolor=GRID))
+        pshow(fig, 360)
+        r15 = next((r for r in lv if abs(r["olcekleme"] - 0.15) < 1e-9), None)
+        r25 = next((r for r in lv if abs(r["olcekleme"] - 0.25) < 1e-9), None)
+        if r15 and r25:
+            st.markdown(f"**Okuma:** %25 ve üzeri düşürmeyi MASS-Kalkan %{r25['hibrit']*100:.0f} oranında yakalıyor. "
+                        f"%15 düşürmede oran %{r15['hibrit']*100:.0f}'e, %10 ve altında neredeyse sıfıra iniyor. "
+                        "Yani küçük ve sabırlı hırsızlık (düşük oranlı ölçekleme) sistemin kör noktasıdır.")
+        st.caption(f"Her seviyede {lv[0]['n']} sayaç saldırıya uğratıldı (her trafodan bir sayaç, 2 tekrar). Temiz sayaçlarda yanlış alarm "
+                   f"%{max(r['hibrit_fpr'] for r in lv)*100:.1f}. Dürüst not: model eğitimde yalnızca %25-35 ölçeklemeyi gördü; test edilen sayaçlar "
+                   "eğitimde normal örnek olarak bulunduğu için sonuç temkinli olabilir.")
 
 
 # =========================================================================== 3) MODEL & ROBUST KIYASLAMA
