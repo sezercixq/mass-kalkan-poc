@@ -452,14 +452,22 @@ with tab_data:
             tooltip=[alt.Tooltip("day:T", title="Gün"), "Saat", alt.Tooltip("kWh:Q", format=".3f")]).properties(
             height=300, title=f"🏠 Ev {pick}: saat saat elektrik tüketimi"), width="stretch")
     with tc:
-        e = e.assign(Ortalama=(e.temp_min + e.temp_max) / 2, Gün2=e.day + pd.Timedelta(days=1))
-        base = alt.Chart(e)
-        tmp = base.mark_area(opacity=.25, color="#3B82F6").encode(
-            x=alt.X("day:T", title=None), y=alt.Y("temp_min:Q", title="°C"), y2="temp_max:Q")
-        tl = base.mark_line(color=PINK, strokeWidth=2).encode(x="day:T", y="Ortalama:Q")
-        hol = alt.Chart(e[e.bank_holiday == 1]).mark_rect(color=AMBER, opacity=.35).encode(x="day:T", x2="Gün2:T")
-        st.altair_chart((hol + tmp + tl).properties(height=300, title="🌡️ Hava (pembe = ortalama) · 🎉 tatil (sarı bant)"),
-                        width="stretch")
+        e = e.assign(Ortalama=(e.temp_min + e.temp_max) / 2, Gün2=e.day + pd.Timedelta(days=1),
+                     Günlük=e[hrs].sum(axis=1))
+        dom = [e.day.min(), e.day.max() + pd.Timedelta(days=1)]
+        bars = alt.Chart(e).mark_bar(color=GREEN, opacity=.85, size=5).encode(
+            x=alt.X("day:T", title=None, scale=alt.Scale(domain=dom)),
+            y=alt.Y("Günlük:Q", title="🏠 Bu evin tüketimi (kWh/gün)", axis=alt.Axis(titleColor=GREEN)),
+            tooltip=[alt.Tooltip("day:T", title="Gün"), alt.Tooltip("Günlük:Q", title="kWh", format=".2f"),
+                     alt.Tooltip("Ortalama:Q", title="Ort. °C", format=".1f")])
+        tl = alt.Chart(e).mark_line(color=PINK, strokeWidth=2).encode(
+            x=alt.X("day:T", title=None, scale=alt.Scale(domain=dom)),
+            y=alt.Y("Ortalama:Q", title="🌡️ Londra sıcaklığı (°C)", axis=alt.Axis(titleColor=PINK, orient="right")))
+        hol = alt.Chart(e[e.bank_holiday == 1]).mark_rect(color=AMBER, opacity=.3).encode(
+            x=alt.X("day:T", scale=alt.Scale(domain=dom)), x2="Gün2:T")
+        st.altair_chart(alt.layer(hol, bars, tl).resolve_scale(y="independent").properties(
+            height=300, title="🏠 Evin günlük tüketimi (yeşil) + 🌡️ hava (pembe) + 🎉 tatil (sarı)"), width="stretch")
+        st.caption("Hava ve tatil bütün Londra için aynıdır, evler arasında değişmez. Değişen, evin kendi tüketimidir (yeşil çubuklar).")
     with st.expander("Ham tablo (ilk 8 satır)"):
         st.dataframe(S_df.head(8), hide_index=True, width="stretch")
     st.info("**Sentetik katman:** 80 evde 4 saldırı enjeksiyonu, OSOS ağ logu (replay, nonce, optik port, saat kayması) ve trafo ölçümü bizim "
