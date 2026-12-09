@@ -27,16 +27,16 @@ from forensics import evidence_packager as vault, tamper_verifier as verifier  #
 from red_team import fdia_attack_simulator as sim  # noqa: E402
 
 SCENARIOS = {
-    "SKTT_3000_EVASION": "1) SKTT 3.000 kWh limit kaçırma (%30 aşağı ölçekleme)",
+    "SKTT_3000_EVASION": "1) SKTT 3.000 kWh limit kaçırma (%25-35 aşağı ölçekleme)",
     "OSOS_PACKET_REPLAY": "2) OSOS paket tekrarı (replay)",
     "OPTICAL_PORT_TAMPER": "3) Optik/RS-485 port müdahalesi (sıfırlama)",
     "TARIFF_TIME_SHIFT": "4) Tarife saati kaydırma (puant -> gece)",
-    "BENIGN_VACATION": "5) MASUM: Abone tatile çıktı (saldırı DEĞİL)",
+    "BENIGN_VACATION": "5) MASUM: gerçek veride Noel tatiline çıkan abone (saldırı DEĞİL)",
 }
 
 st.set_page_config(page_title="MASS-Kalkan Canlı Demo", layout="wide")
 st.title("🛡️ MASS-Kalkan · Siber-Fiziksel FDIA Tespit Demosu")
-st.caption("Mergen Takımı · Ege Üniversitesi Siber Güvenlik MYO · Sentetik veri, yerel PoC")
+st.caption("Mergen Takımı · Ege Üniversitesi Siber Güvenlik MYO · Gerçek Londra akıllı sayaç tüketimi + gerçek hava/tatil · saldırı ve OSOS logu sentetik katman")
 
 
 @st.cache_resource
@@ -46,10 +46,11 @@ def get_model():
 
 @st.cache_resource
 def get_clean_world():
-    return gen.make_clean_world(seed=777)     # eğitimde hiç görülmeyen taze dünya
+    return gen.make_london_world(seed=777)    # aynı 800 gerçek sayaç; farklı log/DTR gürültüsü (saldırı yerleşimi canlı)
 
 
 models, clean = get_model(), get_clean_world()
+VAC, DIP = sim.natural_behavior_labels(clean)       # gerçek tatil / doğal düşüş sayaçları
 if "ledger" not in st.session_state:
     st.session_state.ledger, st.session_state.runs = [], 0
 
@@ -69,13 +70,16 @@ if go:
     st.session_state.runs += 1
     rng = np.random.default_rng(st.session_state.runs)
     m = clean["meters"]
-    pool = np.where(m.subscriber_type.values == "Mesken")[0]
-    if key == "SKTT_3000_EVASION":
-        pool = pool[sktt_policy_mask(m.base_kwh_day.values[pool])]
-    i = int(rng.choice(pool))
     w = gen.copy_world(clean)
-    sim.inject_attack(w, i, key, rng)
-    w["dtr"] = gen.build_dtr(w)
+    if key == gen.BENIGN:
+        i = int(rng.choice(np.where(VAC)[0]))          # GERÇEK veride tatile çıkmış abone; enjeksiyon YOK
+    else:
+        pool = np.where(~(VAC | DIP))[0]
+        if key == "SKTT_3000_EVASION":
+            pool = pool[sktt_policy_mask(m.base_kwh_day.values[pool])]
+        i = int(rng.choice(pool))
+        sim.inject_attack(w, i, key, rng)
+        w["dtr"] = gen.build_dtr(w)
     X = eng.extract_features(w)
     xi = X.iloc[[i]]
     p_h = float(models["hybrid"].predict_proba(xi[eng.HYBRID_FEATURES])[0, 1])
@@ -106,7 +110,7 @@ with left:
         if not is_att and res["p_b"] >= .5:
             st.success("Klasik model tatili saldırı sandı (False Positive); MASS-Kalkan ağ logu ve trafo enerji dengesiyle doğru ayırdı.")
         elif not is_att:
-            st.success("Tüketim %80 düştü ama loglar temiz ve trafo ölçümü de düştü → fiziksel gerçek, siber saldırı değil.")
+            st.success("Gerçek tüketim kalıcı düştü (abone evde değil) ama loglar temiz ve trafo ölçümü de düştü → fiziksel gerçek, siber saldırı değil.")
         else:
             st.error("Bu örnekte yanlış alarm üretildi (gerçek bir PoC sınırlaması).")
 
@@ -128,11 +132,26 @@ with left:
     else:
         ax.scatter(days[manip[lo:]], daily_r[lo:][manip[lo:]], color="#C62828", s=45, zorder=5,
                    label="Yakalanan manipülasyon")
-    ax.axvline(pd.Timestamp("2027-01-01"), color="#CBD2D9", lw=1)
+    ax.axvline(w["days"][W], color="#CBD2D9", lw=1)
+    for k in np.where(w["holiday"][lo:] == 1)[0]:                 # resmî tatil günleri
+        ax.axvspan(days[k] - pd.Timedelta(hours=12), days[k] + pd.Timedelta(hours=12), color="#FFE8A3", alpha=.7, zorder=0)
     ax.set_ylabel("kWh / gün"); ax.legend(frameon=False, fontsize=8, loc="upper left")
+    ax2 = ax.twinx()
+    ax2.plot(days, w["temp"][lo:], color="#D6336C", lw=1, alpha=.55)
+    ax2.set_ylabel("Ort. sıcaklık (°C)", color="#D6336C", fontsize=8)
+    ax2.spines[["top"]].set_visible(False)
     ax.spines[["top", "right"]].set_visible(False)
     st.pyplot(fig); plt.close(fig)
 
+    # seçilen günün sıcaklık / tatil bilgisi
+    first = np.where(manip[W:])[0]
+    sel = st.select_slider("İncelenecek gün (analiz penceresi)", options=list(range(W, D)),
+                           value=W + (int(first[0]) if len(first) else 0),
+                           format_func=lambda d: str(w["days"][d].date()), key="gunsec")
+    tatil = "EVET (resmî tatil)" if w["holiday"][sel] else "hayır"
+    st.info(f"📅 {w['days'][sel].date()} ({w['days'][sel].day_name()}) · 🌡️ {w['temp_min'][sel]:.1f}–{w['temp_max'][sel]:.1f} °C · "
+            f"🏦 Resmî tatil: {tatil} · Beklenen {exp[sel]:.1f} kWh · OSOS'a raporlanan {daily_r[sel]:.1f} kWh · "
+            f"gerçek fiziksel {daily_t[sel]:.1f} kWh")
     x = res["xi"]
     st.caption(f"Kanıt özeti → tüketim düşüşü %{x.drop_ratio*100:.0f} | replay/nonce {int(x.replay_cnt)}/{int(x.nonce_cnt)} | "
                f"optik port ihlali {int(x.optical_fail_cnt)} | maks saat kayması {x.max_clock_drift:.0f} sn | "

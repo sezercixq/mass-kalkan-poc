@@ -7,7 +7,8 @@
   "masum_ve_normal_yanlis_isabet": {
     "sayac": 720,
     "en_az_bir_alarm": 0,
-    "masum_tatil_alarm": 0
+    "masum_tatil_alarm": 0,
+    "dogal_dusus_alarm": 0
   },
   "sktt_vektoru_not": "SKTT_3000_EVASION ağ izi bırakmaz; yalnızca tüketim + trafo enerji dengesiyle yakalanır."
 }

@@ -1,53 +1,109 @@
-# MASS-Kalkan PoC
+# MASS-Kalkan PoC · Gerçek Londra Akıllı Sayaç Verisiyle
 
 **Milli Akıllı Sayaç Sistemi (MASS) için Yapay Zekâ Tabanlı Siber-Fiziksel Anomali, Sahte Veri Enjeksiyonu (FDIA) ve Enerji Veri Bütünlüğü Platformu**
 Mergen Takımı · Ege Üniversitesi Siber Güvenlik MYO · Aydem & Gediz Perakende / Ege Teknopark "Yenilikçi Fikirler Kampı 2026"
 
-> **Kapsam ve etik:** Tüm veri **sentetiktir**. Saldırılar gerçek sayaçlara/ağlara değil, bellekteki sayısal dizilere uygulanır. Amaç *savunma*: tespit başarımını ölçmek ve delil zinciri üretmek.
+> **Neyin gerçek, neyin sentetik olduğu:**
+> **GERÇEK:** 800 hanenin saatlik tüketimi ("Smart Meters in London"), günlük hava durumu (DarkSky), İngiltere resmî tatilleri, hanelerin kendi doğal tatil/tüketim düşüşleri.
+> **SENTETİK (bu projede eklenen katman):** 4 FDIA saldırısı, OSOS/MASS haberleşme logları, sanal trafo (DTR) gruplaması ve trafo çıkış ölçümü. Hiçbir gerçek sisteme dokunulmaz; saldırılar bellekteki "raporlanan" diziye uygulanır.
 
 ![Kanıt grafiği](outputs/kanit_grafigi.png)
 
+## Mentör eleştirisine cevap
+> *"Prototip ve deneysel kanıt yokluğu: IEEE/açık kaynak akıllı sayaç veri setleri üzerinde dahi FDIA tespit başarımı (precision/recall) gösterilmemiştir."*
+
+Bu depo, açık kaynak **Smart Meters in London** verisi üzerinde, DTR-gruplu 5 katlı çapraz doğrulamayla Precision/Recall/F1/FPR ölçer ve tek komutla yeniden üretir.
+
+## Veri seti ve metodoloji
+| Girdi (`C:\london_raw`) | Kullanım |
+|---|---|
+| `daily_dataset.csv` | 2013-10-08 → 2014-01-05 (90 gün) boyunca **her gün 48/48 yarım saat ölçümü olan 3.353 sayaç** havuzu; yıllıklandırılmış tüketimle SKTT bandı (3.000–4.286 kWh/yıl) |
+| `halfhourly_dataset/` | Seçilen 800 sayacın **saatlik (24) profili** (yarım saatlikler toplanır); saatlik↔günlük toplam korelasyonu 0,9997 |
+| `weather_daily_darksky.csv` | Günlük min/max sıcaklık |
+| `uk_bank_holidays.csv` | Resmî tatil bayrağı (pencerede 25 Ara, 26 Ara, 1 Oca) |
+| `informations_households.csv` | Tarife (Std/ToU) ve blok bilgisi |
+
+- **Seçim:** 800 sayacın 320'si (%40) yıllık tüketimi 3.000 kWh eşiğine yakın (SKTT bandı) olacak şekilde, kalanı rastgele (tohum 2026). Tarife: 627 Std, 173 ToU. Yıllık tüketim medyanı 3.461 kWh.
+- **Sanal trafo:** 800 sayaç → 80 DTR (DTR-001..080, her birinde 10 sayaç). DTR çıkış ölçümü = gerçek sayaç toplamı × (1 + %3–5 teknik kayıp) × (1 + %1 günlük ölçüm gürültüsü); bu bir **varsayımdır**.
+- **Analiz penceresi:** son 15 gün (2013-12-22 → 2014-01-05, Noel/Boxing Day/Yılbaşı dahil); öncesi 75 gün referans. Takvim gerçek 2013-14 tarihleridir; "2027 SKTT limiti" politika senaryosu bu veriye uygulanmış varsayımdır.
+- **Gerçek masum davranış etiketleri (modelden bağımsız kural, fiziksel tüketimden):** `BENIGN_VACATION` = son 7 gün tüketimi geçmiş ortalamanın %40'ından az (28 sayaç); `NATURAL_DIP` = tatil olmayan, pencere ortalaması %75'in altında (52 sayaç). Bunlar enjekte edilmedi, gerçek veride vardı; saldırgan yalnızca bu iki grup dışındaki "aktif hane"leri hedefler.
+- **Saldırılar (her biri 20 sayaç):** `SKTT_3000_EVASION` (raporu %25–35 aşağı ölçekle), `OSOS_PACKET_REPLAY` (`replay_flag=1`, `nonce_error=1`), `OPTICAL_PORT_TAMPER` (`optical_port_auth_fail=1`, tüketim sıfır), `TARIFF_TIME_SHIFT` (17–22 pik tüketimin %85'i gece 00–06'ya, `clock_drift_sec>120`).
+- **İşlenmiş örnek:** `data/london_real_sample.csv.gz` (3,4 MB). Ham veri olmadan da hat çalışır; ham veriden yeniden üretmek için `python run_pipeline.py --rebuild-sample --raw C:\london_raw`.
+
+## Modeller
+- **Model A (Baseline):** yalnızca sayacın kendi tüketim özellikleri (düşüş oranı, z-skor, pik/gece payı değişimi, sıfır saat oranı, SKTT limit geçişi).
+- **Model B (MASS-Kalkan):** A + OSOS ağ logu (replay/nonce/optik port/saat kayması) + trafo enerji dengesi (DTR açığı z-skoru, OLS atfı, alt küme atfı) + **hava/tatil özellikleri**: `temp_consumption_corr` (sıcaklık–tüketim korelasyonu), `temp_corr_delta`, `temp_adj_drop` (hava-normalize düşüş), `cold_day_uplift_delta` (soğuk gün yük artışı), `holiday_dev` (resmî tatil tüketim sapması), `peer_norm_drop` (filo-normalize düşüş).
+- İkisi de aynı RandomForest (300 ağaç, `min_samples_leaf=2`, `max_features=0.5`, `class_weight=balanced_subsample`); fark yalnızca özellik kümesidir. Değerlendirme: aynı trafodaki sayaçlar hiç hem eğitimde hem testte olmayacak şekilde **GroupKFold(5), grup = DTR**.
+
+## Deneysel sonuçlar (`outputs/metrics.json`)
+800 gerçek sayaç: 80 saldırı + 28 gerçek tatil + 52 doğal düşüş + 640 normal.
+
+| Model | Precision | Recall | F1 | False Positive Rate |
+|---|---|---|---|---|
+| A · Sadece tüketim (baseline) | %74,3 | %68,8 | %71,4 | %2,6 |
+| B · MASS-Kalkan (tüketim + hava/tatil + OSOS + DTR) | **%97,1** | **%83,8** | **%89,9** | **%0,3** |
+| (ablasyon) B, hava/tatil özellikleri olmadan | %91,7 | %82,5 | %86,8 | %0,8 |
+
+| Vektör / grup | Recall (A → B) |
+|---|---|
+| OSOS_PACKET_REPLAY | %30 → %100 |
+| OPTICAL_PORT_TAMPER | %95 → %100 |
+| TARIFF_TIME_SHIFT | %100 → %100 |
+| SKTT_3000_EVASION | %50 → **%35** |
+| Gerçek tatil → yanlış alarm | 5/28 → 0/28 |
+| Doğal düşüş → yanlış alarm | 8/52 → 1/52 |
+
+**Dayanıklılık** (5 tohum; `python -m detection_engine.hybrid_detector --robustness`): Model B F1 = %88,3 – %89,9 (ort. %89,2 ± 0,8), FPR ort. %0,4; Model A F1 = %65,3 – %75,4 (ort. %69,9), FPR ort. %2,0. Trafo ölçüm gürültüsü %0,5 / %1 / %2 iken B'nin F1 ortalaması %90,0 / %89,2 / %89,1.
+
+## Dürüst sınırlamalar
+1. **SKTT kaçırma, gerçek veride tespit edilemeyen tek vektör:** recall B'de %35 ve baseline'ın (%50) altında. Ağ izi yok; gerçek hanelerin günlük dalgalanması (medyan CV ≈ %25) ve 80 trafoda enerji açığı üreten 60 saldırı (SKTT + replay + optik) varken trafo içi atıf zorlaşıyor. B'nin üstünlüğü replay/optik/tarife vektörlerinden ve yanlış alarmların düşmesinden gelir. Peer-normalize beklenti ve açık–rapor birlikte-hareket regresyonu denendi, 3 tohumda anlamlı iyileşme vermedi; eklenmedi.
+2. Replay/optik/tarife vektörlerinin yüksek recall'u, **sentetik log imzasının** ayırt edici olmasına dayanır; gerçek OSOS trafiğinde aynı ayrım garanti değildir.
+3. Gerçek olan tüketim ve hava/tatildir; DTR ölçümü, loglar ve saldırılar tasarlanmış katmandır ve aynı ekip tarafından tasarlanmıştır (tasarım yanlılığı riski).
+4. Londra hanehalkı ≠ Türkiye aboneleri; tarife, iklim ve tüketim kültürü farklıdır. Resmî tatil olarak İngiltere takvimi kullanıldı.
+5. Hava/tatil özelliklerinin katkısı ablasyonda F1 +3,1 puan (%86,8 → %89,9); tek bölünmede gürültü sınırında olabilir.
+6. Dashboard aynı 800 gerçek sayacı kullanır (saldırı yerleşimi ve log/DTR gürültüsü farklıdır); başarım rakamları yalnızca çapraz doğrulamadan gelir.
+
 ## Ekip ve GitHub sorumlulukları
-| Üye | Rol | Sorumlu olduğu dosyalar |
+| Üye | Rol | Dosyalar |
 |---|---|---|
-| **Onur Gülbeyoğlu** | Yazılım Mimarisi & Veri Yönetişimi | `run_pipeline.py`, `data_governance/telemetry_generator.py`, `data_governance/quarantine_manager.py`, `dashboard/app.py` |
+| **Onur Gülbeyoğlu** | Yazılım Mimarisi & Veri Yönetişimi | `run_pipeline.py`, `data_governance/london_loader.py`, `data_governance/telemetry_generator.py`, `data_governance/quarantine_manager.py`, `dashboard/app.py` |
 | **Erol Ergün** | Veri Analizi & Yapay Zekâ | `detection_engine/feature_extractor.py`, `detection_engine/hybrid_detector.py` |
 | **Ümmühan Çapa** | Ağ Güvenliği & Protokol Analizi | `network_security/osos_log_analyzer.py`, `network_security/protocol_rules.json` |
 | **Ahmet Faruk Sezer** | Sızma Testi & Adli Bilişim | `red_team/fdia_attack_simulator.py`, `forensics/evidence_packager.py`, `forensics/tamper_verifier.py` |
 
-`dashboard/app.py` ortak sahiplidir (Onur & Ahmet Faruk). Herkes yalnızca kendi klasöründe commit atarsa birleştirme çakışması olmaz; modüller arası bağımlılık yönü aşağıdaki şemadadır.
-
 ## Mimari
 ```mermaid
 flowchart LR
+    RAW[(C:\london_raw<br/>daily · halfhourly<br/>weather · bank holidays)] --> LL
     subgraph DG[data_governance]
-        TG[telemetry_generator<br/>temiz sayaç + OSOS log + DTR]
+        LL[london_loader<br/>800 gerçek sayaç, saatlik profil]
+        TG[telemetry_generator<br/>80 sanal DTR + OSOS log + hava/tatil]
         QM[quarantine_manager<br/>karantina + SKTT politika filtresi]
     end
     subgraph RT[red_team]
-        SIM[fdia_attack_simulator<br/>4 FDIA + masum tatil]
+        SIM[fdia_attack_simulator<br/>4 FDIA + gerçek tatil/düşüş etiketi]
     end
     subgraph NS[network_security]
-        OSOS[osos_log_analyzer<br/>replay / nonce / optik port / saat kayması]
+        OSOS[osos_log_analyzer]
         RULES[(protocol_rules.json)]
     end
     subgraph DE[detection_engine]
-        FE[feature_extractor<br/>tüketim + ağ + DTR enerji dengesi]
-        HD[hybrid_detector<br/>Baseline vs Hibrit RF, grafik]
+        FE[feature_extractor<br/>tüketim + ağ + DTR + hava/tatil]
+        HD[hybrid_detector<br/>A vs B, DTR-gruplu 5-katlı CV]
     end
     subgraph FO[forensics]
-        EP[evidence_packager<br/>SHA-256 zinciri + HTML rapor]
-        TV[tamper_verifier<br/>doğrulama + tahrifat testi]
+        EP[evidence_packager<br/>SHA-256 zinciri + HTML]
+        TV[tamper_verifier]
     end
-    TG --> SIM
+    LL --> TG --> SIM
     QM --> SIM
-    SIM -->|data/*.csv| OSOS
+    SIM -->|data/*.csv.gz| OSOS
     RULES --> OSOS
-    SIM -->|data/*.csv| FE --> HD
+    SIM -->|data/*.csv.gz| FE --> HD
     OSOS -. çapraz kontrol .-> FE
     HD -->|detections.csv| EP --> TV
     QM --> EP
-    HD --> APP[dashboard/app.py<br/>Streamlit canlı demo]
+    HD --> APP[dashboard/app.py]
     EP --> APP
     SIM --> APP
 ```
@@ -59,37 +115,16 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 
-python run_pipeline.py              # tüm hat, tek komut (~30 sn)
-streamlit run dashboard/app.py      # canlı demo
-python -m forensics.tamper_verifier # mevcut delil zincirini doğrula
-python -m detection_engine.hybrid_detector --robustness   # çoklu tohum duyarlılık (~3 dk)
+python run_pipeline.py                          # tüm hat (~40 sn), hazır örnekten
+python run_pipeline.py --rebuild-sample --raw C:\london_raw   # ham Londra verisinden yeniden (~1-3 dk)
+streamlit run dashboard/app.py                  # canlı demo
+python -m forensics.tamper_verifier             # delil zincirini doğrula
+python -m detection_engine.hybrid_detector --robustness   # çoklu tohum (~6 dk)
 ```
-`run_pipeline.py` adımları: (1) temiz telemetri → (2) FDIA enjeksiyonu → (3) OSOS ağ kural motoru → (4) AI benchmark + `outputs/kanit_grafigi.png` → (5) adli delil kasası + zincir doğrulama + tahrifat testi.
+`run_pipeline.py`: (1) gerçek Londra + hava + tatil → (2) FDIA enjeksiyonu + gerçek masum etiketleri → (3) OSOS kural motoru → (4) benchmark + `outputs/kanit_grafigi.png` → (5) karantina, SHA-256 zinciri, doğrulama ve +50 kWh tahrifat testi.
 
-## Deneysel sonuçlar
-800 sayaç (80 saldırı + 32 masum tatil + 688 normal), trafo (DTR) bazlı 5-katlı gruplu çapraz doğrulama, `seed=2026`.
+## Adli bilişim
+Her vaka için `H_n = SHA256(kanonik_JSON(kayıt_n + H_(n-1)))`; bir bayt değişirse o kayıt ve sonrakiler doğrulanamaz. Raporlar gerçek hava ve tatil bağlamını da içerir; yanlış alarmlar "YANLIŞ ALARM" diye işaretlenir. Repoda yalnızca iki örnek rapor (`outputs/adli_rapor_VAKA_0001.html`, `_0002.html`) tutulur; kalanlar `run_pipeline.py` ile üretilir.
 
-| Model | Precision | Recall | F1 | False Positive Rate |
-|---|---|---|---|---|
-| Sadece tüketim (klasik) | %77,5 | %68,8 | %72,8 | %2,2 |
-| **MASS-Kalkan (hibrit)** | **%92,6** | **%93,8** | **%93,2** | **%0,8** |
-
-| Vektör | Recall (klasik → MASS-Kalkan) |
-|---|---|
-| SKTT_3000_EVASION | %50 → %75 |
-| OSOS_PACKET_REPLAY | %25 → %100 |
-| OPTICAL_PORT_TAMPER | %100 → %100 |
-| TARIFF_TIME_SHIFT | %100 → %100 |
-| BENIGN_VACATION yanlış alarm | 0/32 → 0/32 |
-
-Çoklu tohum (5 tohum): MASS-Kalkan F1 %91,8 – %95,7 (ort. %93,5), FPR %0,6 – %0,8 (`outputs/robustness.csv`).
-
-## Dürüst sınırlamalar
-1. Veri sentetiktir; IEEE/açık veri seti (CER, SGCC vb.) üzerinde sonuç henüz yoktur.
-2. Saldırılar ve özellikler aynı ekipçe tasarlandı (tasarım yanlılığı riski); gerçek veri bunu sınar.
-3. SKTT kaçırma en zor vektördür (ağ izi yok; yalnızca trafo enerji dengesi). Canlı demoda bu senaryo bazı rastgele sayaçlarda kaçırılabilir.
-4. Normal abonelerin %15'inde loglar temiz doğal tüketim düşüşü vardır; klasik modelin yanlış alarmları esas olarak bunlardandır. Klasik model bu veride masum tatili yanlış alarma çevirmedi (0/32); "klasik model tatili saldırı sanıyor" iddiası yapılmamalıdır.
-5. `protocol_rules.json` eşikleri bu sentetik veriye göre kalibredir, bir standardın değeri değildir. Paket gecikmesi (latency) üretilmediği için saat kayması kullanılır.
-
-## Depo içeriği
-`outputs/kanit_grafigi.png`, `metrics.json`, `ag_log_analizi.json`, `robustness.csv` ve 2 örnek adli HTML rapor depoda görünür; tam veri ve diğer vaka dosyaları `.gitignore` ile dışarıda tutulur ve `python run_pipeline.py` ile yeniden üretilir.
+## Veri kaynağı
+Smart Meters in London: UK Power Networks / Low Carbon London projesi (açık veri). Hava: DarkSky. Eğitim ve savunma araştırması amaçlıdır.

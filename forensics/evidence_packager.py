@@ -113,9 +113,17 @@ def build_case_body(world, i, feat, pred_vector, proba, case_no, ground_truth=No
         "siber_kanit": cyber,
         "karantina_durumu": QUARANTINE,
     }
+    if world.get("temp") is not None:                         # gerçek hava durumu + resmî tatil bağlamı
+        hol = np.asarray(world["holiday"][W:])
+        body["hava_tatil"] = {
+            "ortalama_sicaklik_c": round(float(np.mean(world["temp"][W:])), 1),
+            "min_sicaklik_c": round(float(np.min(world["temp_min"][W:])), 1),
+            "resmi_tatil_gunleri": [str(dates[W + k].date()) for k in np.where(hol == 1)[0]],
+            "gunluk_ort_sicaklik_c": [round(float(v), 1) for v in world["temp"][W:]],
+        }
     if ground_truth is not None:
         body["poc_dogrulama"] = {"laboratuvar_gercek_etiketi": ground_truth,
-                                 "dogru_tespit": ground_truth not in ("NORMAL", gen.BENIGN)}
+                                 "dogru_tespit": ground_truth in gen.ATTACKS}
     return body
 
 
@@ -140,6 +148,13 @@ def render_html(rec):
            f'<text x="{pad}" y="{Hd-8}" font-size="11" fill="#7B8794">{e(f["gunler"][0])}</text>'
            f'<text x="{Wd-pad-62}" y="{Hd-8}" font-size="11" fill="#7B8794">{e(f["gunler"][-1])}</text></svg>')
     logs = "<br>".join(e(x) for x in c["ornek_log_satirlari"]) or "Bu pencerede şüpheli ağ olayı yok (log temiz)."
+    wx = rec.get("hava_tatil")
+    wx_html = ""
+    if wx:
+        tatil = ", ".join(wx["resmi_tatil_gunleri"]) or "yok"
+        wx_html = (f'<section><h2>3b. Hava Durumu ve Resmî Tatil Bağlamı (gerçek veri)</h2><table>'
+                   f'<tr><td>Pencere ort. / min. sıcaklık</td><td>{wx["ortalama_sicaklik_c"]} °C / {wx["min_sicaklik_c"]} °C</td></tr>'
+                   f'<tr><td>Penceredeki resmî tatil günleri</td><td>{e(tatil)}</td></tr></table></section>')
     poc = rec.get("poc_dogrulama")
     poc_html = ""
     if poc:
@@ -185,6 +200,7 @@ def render_html(rec):
 <tr><td>optical_port_auth_fail</td><td>{c['optical_port_auth_fail_sayisi']}</td></tr>
 <tr><td>Maks. clock_drift_sec</td><td>{c['maks_saat_kaymasi_sn']}</td></tr></table>
 <div class="logs">{logs}</div></section>
+{wx_html}
 <section><h2>4. Bütünlük Zinciri (Chain of Custody)</h2>
 <div class="hash">Önceki Kayıt Hash'i<br><code>{e(rec['onceki_kayit_hash'])}</code></div>
 <div class="hash">Mevcut SHA-256 Bütünlük İmzası<br><code>{e(rec['butunluk_imzasi_sha256'])}</code></div></section>

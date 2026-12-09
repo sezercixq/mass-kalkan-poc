@@ -3,9 +3,14 @@ __pycache__/
 *.pyc
 *.joblib
 
-# Üretilen veri (run_pipeline.py yeniden üretir)
+# Ham veri (C:\london_raw) ve 10 MB üzeri veri dosyaları repoya girmez
+london_raw/
+*.parquet
+
+# Üretilen veri (run_pipeline.py yeniden üretir); yalnızca hafif Londra örneği repoda kalır
 data/*.csv
 data/*.csv.gz
+!data/london_real_sample.csv.gz
 
 # Adli çıktılar: yalnızca 2 örnek HTML rapor repoda görünür
 outputs/adli_delil_VAKA_*.json

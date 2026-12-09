@@ -48,10 +48,11 @@ def summarize(df, labels):
     out = {"kural_isabet_orani": {}, "masum_ve_normal_yanlis_isabet": {}}
     for v, col in hit.items():
         out["kural_isabet_orani"][v] = float(df[col][lab == v].mean())
-    clean = (lab == "NORMAL") | (lab == gen.BENIGN)
+    clean = ~pd.Series(lab).isin(gen.ATTACKS).values
     out["masum_ve_normal_yanlis_isabet"] = {
         "sayac": int(clean.sum()), "en_az_bir_alarm": int((df.n_alarm[clean] > 0).sum()),
-        "masum_tatil_alarm": int((df.n_alarm[lab == gen.BENIGN] > 0).sum())}
+        "masum_tatil_alarm": int((df.n_alarm[lab == gen.BENIGN] > 0).sum()),
+        "dogal_dusus_alarm": int((df.n_alarm[lab == gen.NATURAL_DIP] > 0).sum())}
     out["sktt_vektoru_not"] = "SKTT_3000_EVASION ağ izi bırakmaz; yalnızca tüketim + trafo enerji dengesiyle yakalanır."
     return out
 

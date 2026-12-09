@@ -17,7 +17,10 @@ NET_FEATURES = ["replay_cnt", "nonce_cnt", "optical_fail_cnt",
                 "max_clock_drift", "drift_days_gt120", "cyber_alarm_count"]
 BALANCE_FEATURES = ["dtr_gap_excess_ratio", "dtr_gap_z", "gap_explained", "drop_share_of_dtr",
                     "in_best_subset", "unexplained_gap_z", "ols_beta", "ols_t"]
-HYBRID_FEATURES = CONS_FEATURES + NET_FEATURES + BALANCE_FEATURES
+WEATHER_FEATURES = ["temp_consumption_corr", "temp_corr_delta", "temp_adj_drop",
+                    "cold_day_uplift_delta", "holiday_dev", "peer_norm_drop"]
+HYBRID_NO_WEATHER_FEATURES = CONS_FEATURES + NET_FEATURES + BALANCE_FEATURES      # ablasyon
+HYBRID_FEATURES = HYBRID_NO_WEATHER_FEATURES + WEATHER_FEATURES
 
 
 # --------------------------------------------------------- özellik mühendisliği
@@ -115,4 +118,36 @@ def extract_features(world):
     f["ols_t"] = tst
     f["in_best_subset"] = in_best
     f["unexplained_gap_z"] = np.clip(unexpl[:], 0, 50)
+    # --- Hava durumu + resmî tatil korelasyonlu özellikler (gerçek Londra sıcaklığı / UK bank holiday)
+    temp, hol = world.get("temp"), world.get("holiday")
+    for c in WEATHER_FEATURES:
+        f[c] = 0.0
+    if temp is not None:
+        th, tw = np.asarray(temp[:W], float), np.asarray(temp[W:], float)
+
+        def rowcorr(Y, t):
+            Yc = Y - Y.mean(1, keepdims=True); tc = t - t.mean()
+            den = np.sqrt((Yc ** 2).sum(1) * (tc ** 2).sum())
+            return np.where(den > 1e-9, (Yc @ tc) / np.maximum(den, 1e-9), 0.0)
+        c_win, c_hist = rowcorr(win, tw), rowcorr(hist, th)
+        f["temp_consumption_corr"] = c_win                    # pencerede sıcaklık-tüketim korelasyonu
+        f["temp_corr_delta"] = c_win - c_hist                 # geçmişe göre korelasyon kopması
+        # hava-normalize beklenti: geçmişten tüketim ~ a + b*sıcaklık (sayaç bazlı)
+        A = np.column_stack([np.ones(W), th])
+        coef = np.linalg.lstsq(A, hist.T, rcond=None)[0]      # (2,N)
+        pred = coef[0][:, None] + coef[1][:, None] * tw[None, :]
+        f["temp_adj_drop"] = 1 - win.sum(1) / np.maximum(pred.sum(1), 1e-6)
+        # soğuk gün yük artışı: geçmiş sıcaklık medyanının altındaki günlerde tüketim artışı
+        med = np.median(th)
+        up = lambda D, cold: (D[:, cold].mean(1) / np.maximum(D[:, ~cold].mean(1), 1e-6) - 1) \
+            if cold.any() and (~cold).any() else np.zeros(D.shape[0])
+        f["cold_day_uplift_delta"] = up(win, tw < med) - up(hist, th < med)
+        # resmî tatil tüketim sapması (filo medyanına göre normalize)
+        hw = np.asarray(hol[W:], int) == 1
+        if hw.any() and (~hw).any():
+            hd = win[:, hw].mean(1) / np.maximum(win[:, ~hw].mean(1), 1e-6) - 1
+            f["holiday_dev"] = hd - np.median(hd)
+        # eş-grup (peer) normalize düşüş: mevsim/tatil etkisi tüm filoda ortak
+        ratio = w_mean / h_mean
+        f["peer_norm_drop"] = 1 - ratio / np.median(ratio)
     return f

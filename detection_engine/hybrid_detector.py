@@ -23,7 +23,8 @@ from sklearn.model_selection import GroupKFold
 
 from data_governance import telemetry_generator as gen
 from detection_engine.feature_extractor import (  # noqa: F401  (yeniden dışa aktarım)
-    BALANCE_FEATURES, CONS_FEATURES, HYBRID_FEATURES, NET_FEATURES, extract_features)
+    BALANCE_FEATURES, CONS_FEATURES, HYBRID_FEATURES, HYBRID_NO_WEATHER_FEATURES, NET_FEATURES,
+    WEATHER_FEATURES, extract_features)
 from red_team import fdia_attack_simulator as sim
 
 HERE = Path(__file__).resolve().parents[1]      # depo kökü (data/ ve outputs/ burada)
@@ -66,7 +67,7 @@ def oof_predict(X, y, groups, n_splits=5):
     return proba
 
 
-def plot_chart(res, path, n_att, n_ben, n_norm):
+def plot_chart(res, path, cnt):
     base, hyb = res["baseline"], res["mass_kalkan"]
     labels = ["Precision", "Recall", "F1-Score", "False Positive Rate\n(düşük = iyi)"]
     keys = ["precision", "recall", "f1", "fpr"]
@@ -77,7 +78,7 @@ def plot_chart(res, path, n_att, n_ben, n_norm):
     ax.set_facecolor("white")
     c1, c2 = "#9AA5B1", "#0B6E99"
     b1 = ax.bar(x - w / 2, b, w, color=c1, label="Sadece Tüketim Analizi (Klasik)")
-    b2 = ax.bar(x + w / 2, h, w, color=c2, label="MASS-Kalkan (Tüketim + Ağ Logu Korelasyonu)")
+    b2 = ax.bar(x + w / 2, h, w, color=c2, label="MASS-Kalkan (Tüketim + Hava/Tatil + OSOS Ağ Logu Korelasyonu)")
     for bars in (b1, b2):
         for r in bars:
             ax.text(r.get_x() + r.get_width() / 2, r.get_height() + 1.2,
@@ -90,10 +91,11 @@ def plot_chart(res, path, n_att, n_ben, n_norm):
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)
     ax.legend(loc="upper center", ncol=2, frameon=False, fontsize=12, bbox_to_anchor=(0.5, 1.0))
-    fig.suptitle("MASS-Kalkan: Sahte Veri Enjeksiyonu (FDIA) Tespit Başarımı",
-                 fontsize=18, fontweight="bold", x=0.5, y=0.985)
-    ax.set_title(f"{n_att + n_ben + n_norm} sayaç: {n_att} saldırı + {n_ben} masum tatil anomalisi + "
-                 f"{n_norm} normal  |  5-katlı trafo-gruplu çapraz doğrulama  |  sentetik MASS verisi",
+    fig.suptitle("Smart Meters in London (800 Gerçek Sayaç + Hava Durumu & Tatil) + OSOS Korelasyonu",
+                 fontsize=16, fontweight="bold", x=0.5, y=0.985)
+    ax.set_title(f"FDIA tespiti  |  {cnt['attacks']} saldırı + {cnt['benign_vacation']} gerçek tatil + "
+                 f"{cnt['natural_dip']} doğal düşüş + {cnt['normal']} normal  |  5-katlı DTR-gruplu çapraz doğrulama\n"
+                 "Gerçek: tüketim, sıcaklık, resmî tatil  ·  Sentetik katman: saldırılar, OSOS logu, sanal trafo ölçümü",
                  fontsize=10.5, color="#52606D", pad=22)
     fig.tight_layout(rect=(0, 0, 1, 0.96))
     fig.savefig(path, facecolor="white")
@@ -113,7 +115,7 @@ def get_or_train_model(datadir=None, outdir=None):
 
 def train_and_save(world, path):
     X = extract_features(world)
-    y = (~world["labels"].label.isin(["NORMAL", gen.BENIGN])).astype(int).values
+    y = world["labels"].label.isin(gen.ATTACKS).astype(int).values
     bundle = {"hybrid": make_model().fit(X[HYBRID_FEATURES], y),
               "baseline": make_model().fit(X[CONS_FEATURES], y)}
     Path(path).parent.mkdir(parents=True, exist_ok=True)
@@ -125,30 +127,36 @@ def main():
     datadir, outdir = HERE / "data", HERE / "outputs"
     outdir.mkdir(exist_ok=True)
     if not (datadir / "meters.csv").exists():
-        print("Veri bulunamadı, 1_fdia_red_team.py mantığıyla üretiliyor...")
+        print("Veri bulunamadı, Londra örneğinden üretiliyor...")
         gen.write_dataset(sim.simulate_world(), datadir)
     world = gen.load_world(datadir)
     lab = world["labels"]
     X = extract_features(world)
-    y = (~lab.label.isin(["NORMAL", gen.BENIGN])).astype(int).values
+    y = lab.label.isin(gen.ATTACKS).astype(int).values
     groups = world["meters"].dtr_idx.values
 
     p_base = oof_predict(X[CONS_FEATURES], y, groups)
     p_hyb = oof_predict(X[HYBRID_FEATURES], y, groups)
+    p_abl = oof_predict(X[HYBRID_NO_WEATHER_FEATURES], y, groups)       # ablasyon: hava/tatil özellikleri olmadan
     pred_b, pred_h = (p_base >= 0.5).astype(int), (p_hyb >= 0.5).astype(int)
+    pred_a = (p_abl >= 0.5).astype(int)
 
-    n_att = int(y.sum()); n_ben = int((lab.label == gen.BENIGN).sum())
-    n_norm = int((lab.label == "NORMAL").sum())
-    res = {"baseline": metrics(y, pred_b), "mass_kalkan": metrics(y, pred_h)}
-    res["dataset"] = {"meters": len(y), "attacks": n_att, "benign_vacation": n_ben,
-                      "normal": n_norm, "cv": "GroupKFold(5) by DTR", "synthetic": True}
+    cnt = {"attacks": int(y.sum()), "benign_vacation": int((lab.label == gen.BENIGN).sum()),
+           "natural_dip": int((lab.label == gen.NATURAL_DIP).sum()), "normal": int((lab.label == "NORMAL").sum())}
+    res = {"baseline": metrics(y, pred_b), "mass_kalkan": metrics(y, pred_h),
+           "ablation_mass_kalkan_without_weather_holiday": metrics(y, pred_a)}
+    res["dataset"] = {"meters": len(y), **cnt, "cv": "GroupKFold(5) by DTR",
+                      "tuketim": "GERÇEK (Smart Meters in London)", "hava_tatil": "GERÇEK (DarkSky, UK bank holidays)",
+                      "saldiri_osos_dtr_olcumu": "SENTETİK katman"}
     res["per_vector_recall"] = {
         v: {"baseline": float(pred_b[lab.label == v].mean()),
             "mass_kalkan": float(pred_h[lab.label == v].mean())}
         for v in gen.ATTACKS}
-    ben = lab.label == gen.BENIGN
+    ben, dip = lab.label == gen.BENIGN, lab.label == gen.NATURAL_DIP
     res["benign_vacation_false_alarms"] = {"baseline": int(pred_b[ben].sum()),
-                                           "mass_kalkan": int(pred_h[ben].sum()), "of": n_ben}
+                                           "mass_kalkan": int(pred_h[ben].sum()), "of": cnt["benign_vacation"]}
+    res["natural_dip_false_alarms"] = {"baseline": int(pred_b[dip].sum()),
+                                       "mass_kalkan": int(pred_h[dip].sum()), "of": cnt["natural_dip"]}
     (outdir / "metrics.json").write_text(json.dumps(res, indent=2, ensure_ascii=False), encoding="utf-8")
 
     det = pd.DataFrame({"meter_id": lab.meter_id, "gercek_etiket": lab.label, "y_true": y,
@@ -158,7 +166,7 @@ def main():
     det.to_csv(outdir / "detections.csv", index=False)
     X.insert(0, "meter_id", lab.meter_id.values)
     X.to_csv(outdir / "features.csv", index=False, float_format="%.5f")
-    plot_chart(res, outdir / "kanit_grafigi.png", n_att, n_ben, n_norm)
+    plot_chart(res, outdir / "kanit_grafigi.png", cnt)
     train_and_save(world, outdir / "model_hibrit.joblib")
 
     pr = lambda m: (f"P=%{m['precision']*100:5.1f}  R=%{m['recall']*100:5.1f}  "
@@ -167,11 +175,14 @@ def main():
     print("Benchmark tamamlandı")
     print("  Baseline (sadece tüketim):", pr(res["baseline"]))
     print("  MASS-Kalkan (hibrit)     :", pr(res["mass_kalkan"]))
+    print("  (ablasyon: hava/tatil yok):", pr(res["ablation_mass_kalkan_without_weather_holiday"]))
     print("  Vektör bazlı recall      :")
     for v, d in res["per_vector_recall"].items():
         print(f"    {v:22s} baseline %{d['baseline']*100:5.1f} | MASS-Kalkan %{d['mass_kalkan']*100:5.1f}")
     b = res["benign_vacation_false_alarms"]
-    print(f"  Masum tatil yanlış alarm : baseline {b['baseline']}/{b['of']} | MASS-Kalkan {b['mass_kalkan']}/{b['of']}")
+    print(f"  Gerçek tatil yanlış alarm: baseline {b['baseline']}/{b['of']} | MASS-Kalkan {b['mass_kalkan']}/{b['of']}")
+    d = res["natural_dip_false_alarms"]
+    print(f"  Doğal düşüş yanlış alarm : baseline {d['baseline']}/{d['of']} | MASS-Kalkan {d['mass_kalkan']}/{d['of']}")
     print(f"  Grafik: {outdir / 'kanit_grafigi.png'}")
 
 
@@ -182,7 +193,7 @@ def robustness():
         for sd in seeds:
             w = sim.simulate_world(sd, nz)
             X = extract_features(w)
-            y = (~w["labels"].label.isin(["NORMAL", gen.BENIGN])).astype(int).values
+            y = w["labels"].label.isin(gen.ATTACKS).astype(int).values
             g = w["meters"].dtr_idx.values
             mh = metrics(y, (oof_predict(X[HYBRID_FEATURES], y, g) >= 0.5).astype(int))
             mb = metrics(y, (oof_predict(X[CONS_FEATURES], y, g) >= 0.5).astype(int))

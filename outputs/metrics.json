@@ -1,43 +1,56 @@
 {
   "baseline": {
-    "precision": 0.7746478873239436,
+    "precision": 0.7534246575342466,
     "recall": 0.6875,
-    "f1": 0.7284768211920529,
-    "fpr": 0.022222222222222223,
+    "f1": 0.7189542483660131,
+    "fpr": 0.025,
     "tp": 55,
-    "fp": 16,
+    "fp": 18,
     "fn": 25,
-    "tn": 704
+    "tn": 702
   },
   "mass_kalkan": {
-    "precision": 0.9259259259259259,
-    "recall": 0.9375,
-    "f1": 0.9316770186335404,
+    "precision": 0.9710144927536232,
+    "recall": 0.8375,
+    "f1": 0.8993288590604027,
+    "fpr": 0.002777777777777778,
+    "tp": 67,
+    "fp": 2,
+    "fn": 13,
+    "tn": 718
+  },
+  "ablation_mass_kalkan_without_weather_holiday": {
+    "precision": 0.9166666666666666,
+    "recall": 0.825,
+    "f1": 0.868421052631579,
     "fpr": 0.008333333333333333,
-    "tp": 75,
+    "tp": 66,
     "fp": 6,
-    "fn": 5,
+    "fn": 14,
     "tn": 714
   },
   "dataset": {
     "meters": 800,
     "attacks": 80,
-    "benign_vacation": 32,
-    "normal": 688,
+    "benign_vacation": 28,
+    "natural_dip": 52,
+    "normal": 640,
     "cv": "GroupKFold(5) by DTR",
-    "synthetic": true
+    "tuketim": "GERÇEK (Smart Meters in London)",
+    "hava_tatil": "GERÇEK (DarkSky, UK bank holidays)",
+    "saldiri_osos_dtr_olcumu": "SENTETİK katman"
   },
   "per_vector_recall": {
     "SKTT_3000_EVASION": {
       "baseline": 0.5,
-      "mass_kalkan": 0.75
+      "mass_kalkan": 0.35
     },
     "OSOS_PACKET_REPLAY": {
-      "baseline": 0.25,
+      "baseline": 0.3,
       "mass_kalkan": 1.0
     },
     "OPTICAL_PORT_TAMPER": {
-      "baseline": 1.0,
+      "baseline": 0.95,
       "mass_kalkan": 1.0
     },
     "TARIFF_TIME_SHIFT": {
@@ -46,8 +59,13 @@
     }
   },
   "benign_vacation_false_alarms": {
-    "baseline": 0,
+    "baseline": 4,
     "mass_kalkan": 0,
-    "of": 32
+    "of": 28
+  },
+  "natural_dip_false_alarms": {
+    "baseline": 8,
+    "mass_kalkan": 1,
+    "of": 52
   }
 }

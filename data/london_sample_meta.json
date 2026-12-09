@@ -1,0 +1,38 @@
+{
+  "kaynak": "Smart Meters in London (UK Power Networks / Low Carbon London)",
+  "pencere": [
+    "2013-10-08",
+    "2014-01-05"
+  ],
+  "gun": 90,
+  "sayac": 800,
+  "trafo": 80,
+  "analiz_penceresi": [
+    "2013-12-22",
+    "2014-01-05"
+  ],
+  "resmi_tatil_gunleri": [
+    "2013-12-25",
+    "2013-12-26",
+    "2014-01-01"
+  ],
+  "kesintisiz_sayac_havuzu": 3353,
+  "kullanilan_blok": 75,
+  "sktt_bandi_yillik_kwh": [
+    3000,
+    4286
+  ],
+  "sktt_bandinda_sayac": 320,
+  "yillik_tuketim_kwh_medyan": 3461.0,
+  "tarife": {
+    "Std": 627,
+    "ToU": 173
+  },
+  "capraz_kontrol_saatlik_vs_gunluk": {
+    "korelasyon": 0.99968,
+    "medyan_bagil_hata": 0.00429,
+    "ortalama_bagil_hata": 0.00934
+  },
+  "hava_eksik_gun_interpolasyon": 1,
+  "sure_sn": 53.2
+}
