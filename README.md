@@ -87,8 +87,46 @@ Kısaca: ev = `meter_id` + `h00…h23` + `tariff`; hava durumu = `temp_min` + `t
 
 Saatlik atfın SKTT'deki kazancı, trafo ölçümünün kalitesine bağlıdır. Ölçüm çok gürültülü ise (%10 saatlik, ayrıca ölçülmeyen yük) SKTT recall'u %40–55 düzeyine, yani baseline'ın (%50) yakınına iner.
 
+## Yapay zekâ güvenliği ve dayanıklılık (ROBUST · `ai_security/`)
+Model tek başına bir karar noktası olmamalı: saldırgan eşikleri öğrenip altında kalabilir, model dosyası ya da girdi verisi değiştirilebilir. `ai_security/` bu riskleri ölçer ve azaltır.
+
+| Bileşen | Dosya | Ne yapar |
+|---|---|---|
+| Fizik koruması | `physics_guard.py` | Trafo enerji dengesi; modelden bağımsız. Model ve kural motorunun işaretlediği sayaçların eksik enerjisi düşüldükten sonra trafoda açıklanamayan kayıp kalırsa alarm verir ve o trafodaki sayaçları ziyaret önceliğine göre sıralar |
+| Füzyon | `adversarial_eval.fuse` | Nihai karar = model **VEYA** OSOS kural motoru **VEYA** fizik koruması (derinlemesine savunma). Her vakada karar katmanı delile yazılır |
+| Dayanıklılık deneyleri | `adversarial_eval.py` | Çoklu tohum, eşikleri bilen (uyarlanabilir) saldırgan, saldırgan örnekli eğitim, bir saldırı türünü dışarıda bırakma (leave-one-attack-out) |
+| Model bütünlüğü | `integrity.py` | joblib/pickle yüklenirken kod çalıştırabilir: model kaydedilirken SHA-256 (+ `MASS_KALKAN_MODEL_KEY` tanımlıysa HMAC) imzası yazılır, imzası tutmayan model **yüklenmez**, veriden yeniden eğitilir |
+| Girdi veri bütünlüğü | `integrity.py`, `trusted_hashes.json` | `data/london_real_sample.csv.gz` repodaki güvenilir SHA-256 ile karşılaştırılır |
+| Veri doğrulama | `data_validation.py` | Şema, NaN/negatif kWh, 0/1 log alanları, fiziksel olarak imkânsız okumalar, trafo kayıp oranı; KRİTİK sorunda hat durur |
+| Yeniden üretilebilir delil | `forensics/evidence_packager.py` | Her delil paketine model SHA-256, veri SHA-256, özellik vektörü ve karar katmanı eklenir |
+
+**Sonuçlar** (`outputs/robust_metrics.json`, `outputs/ai_security_report.json`; bu bölümdeki tüm sayılar saatlik trafo atfı eklendikten sonra yeniden ölçüldü):
+
+| | Model B | B + kural + fizik koruması |
+|---|---|---|
+| F1 (tohum 2026) | %97,4 | **%98,1** |
+| SKTT recall (tohum 2026) | %80 | **%90** |
+| FPR (tohum 2026) | %0,0 | %0,1 |
+| F1, 5 tohum ortalaması (aralık) | %96,3 (92,2–98,1) | **%97,0 (94,3–98,8)** |
+| SKTT recall, 5 tohum ortalaması | %75 | **%85** |
+| FPR, 5 tohum ortalaması | %0,1 | %0,3 |
+
+- **Hiç görülmemiş saldırı (leave-one-attack-out):** model, eğitimde görmediği tarife kaydırmayı %0 yakalıyor; kural motoru füzyonuyla %100. Görülmemiş SKTT: model %0, fizik korumasıyla %50. Replay ve optik port görülmese bile %100 (log imzası ayırt edici olduğu için; bu sentetik imzanın sonucudur).
+- **Eşikleri bilen saldırgan** (%15 kısma, kademeli kısma, sıfır yerine %3, log izi olmayan optik port, eşik altı saat kayması, bayraksız replay, aynı trafoda 4 sayaç iş birliği): model %11,2, füzyon %25,0 yakalıyor. **Trafo düzeyinde** saldırganın kaçtığı 56 trafonun 40'ı (%71) açıklanamayan kayıp alarmı verdi; saldırgan içermeyen 15 trafoda yanlış alarm **0**. Sayaç düzeyinde ise füzyonun FPR'si %0 → %4,0'a çıkıyor; bu yüzden uyarlanabilir saldırgana karşı güvenilir seviye trafo düzeyidir.
+- **Saldırgan örnekli eğitim bir ödünleşim:** uyarlanabilir saldırgan recall'u %11,2 → %81,2 (füzyonla %82,5), ama standart veride F1 %97,4 → %92,3 ve FPR %0,6'ya çıkıyor. Bu yüzden varsayılan olarak açık değil; fizik koruması daha ucuz bir savunma.
+- Saatlik trafo atfı Model B'ye girdikten sonra fizik korumasının ek katkısı küçüldü (F1 +0,7 puan, SKTT +10 puan). Eski günlük atıf sürümünde bu katkı çok daha büyüktü (F1 %89,9 → %93,1, SKTT %35 → %70).
+
+**Sınırlamalar:** fizik korumasının eşikleri (`GAP_Z = RESID_Z = 5`) bu veride seçildi (çoklu tohumla kontrol edildi). Trafo ölçümü sentetik olduğu için korumanın gücü, ölçüm gürültüsü varsayımına (%1 günlük + %2 saatlik) bağlıdır. Çok sayıda saldırganın olduğu trafolarda sayaç düzeyindeki tahmin yanlış sayaca gidebilir (uyarlanabilir senaryoda sayaç düzeyi FPR %4,0); bu durumda doğru kullanım trafo düzeyinde denetimdir. Model imzası (SHA-256, isteğe bağlı HMAC) makine ve sürüm bağımlı bir `.joblib` dosyasını korur; başka makinede model yeniden eğitilir.
+
+```powershell
+python run_pipeline.py                        # [4b] adımı füzyonu ve fizik korumasını çalıştırır
+python -m ai_security.adversarial_eval        # dayanıklılık raporu (~1 dk)
+python -m ai_security.integrity               # girdi veri bütünlüğü kontrolü
+$env:MASS_KALKAN_MODEL_KEY = "gizli-anahtar"  # (isteğe bağlı) HMAC imzalı model
+```
+
 ## Dürüst sınırlamalar
-1. **SKTT en zor vektör ve trafo ölçümüne bağımlı:** ağ izi yok; gerçek hanelerin günlük dalgalanması (medyan CV ≈ %25) tüketim tarafından ayrımı zorlaştırır. İlk sürümde günlük atıf yalnızca %35 recall verdi (baseline %50). Trafo çıkışının **saatlik** ölçüldüğü varsayımıyla saatlik regresyon atfı (360 gözlem/trafo) eklenince %80'e çıktı (tohumlar arası %55–%90). Bu kazanç, trafoda saatlik ölçüm bulunması, ölçülmeyen yükün düşük olması ve gürültünün sınırlı olmasına bağlıdır (yukarıdaki duyarlılık tablosu). Gerçek şebekede doğrulanmadı.
+1. **SKTT en zor vektör ve trafo ölçümüne bağımlı** (fizik koruması füzyonuyla %80 → %90, ROBUST bölümü): ağ izi yok; gerçek hanelerin günlük dalgalanması (medyan CV ≈ %25) tüketim tarafından ayrımı zorlaştırır. İlk sürümde günlük atıf yalnızca %35 recall verdi (baseline %50). Trafo çıkışının **saatlik** ölçüldüğü varsayımıyla saatlik regresyon atfı (360 gözlem/trafo) eklenince %80'e çıktı (tohumlar arası %55–%90). Bu kazanç, trafoda saatlik ölçüm bulunması, ölçülmeyen yükün düşük olması ve gürültünün sınırlı olmasına bağlıdır (yukarıdaki duyarlılık tablosu). Gerçek şebekede doğrulanmadı.
 2. Replay/optik/tarife vektörlerinin yüksek recall'u, **sentetik log imzasının** ayırt edici olmasına dayanır; gerçek OSOS trafiğinde aynı ayrım garanti değildir.
 3. Gerçek olan tüketim ve hava/tatildir; DTR ölçümü, loglar ve saldırılar tasarlanmış katmandır ve aynı ekip tarafından tasarlanmıştır (tasarım yanlılığı riski).
 4. Londra hanehalkı ≠ Türkiye aboneleri; tarife, iklim ve tüketim kültürü farklıdır. Resmî tatil olarak İngiltere takvimi kullanıldı.
@@ -102,6 +140,7 @@ Saatlik atfın SKTT'deki kazancı, trafo ölçümünün kalitesine bağlıdır. 
 | **Erol Ergün** | Veri Analizi & Yapay Zekâ | `detection_engine/feature_extractor.py`, `detection_engine/hybrid_detector.py` |
 | **Ümmühan Çapa** | Ağ Güvenliği & Protokol Analizi | `network_security/osos_log_analyzer.py`, `network_security/protocol_rules.json` |
 | **Ahmet Faruk Sezer** | Sızma Testi & Adli Bilişim | `red_team/fdia_attack_simulator.py`, `forensics/evidence_packager.py`, `forensics/tamper_verifier.py` |
+| *Ortak* | Yapay Zekâ Güvenliği (ROBUST) | `ai_security/` |
 
 ## Mimari
 ```mermaid

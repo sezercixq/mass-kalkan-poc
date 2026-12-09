@@ -1,0 +1,233 @@
+{
+  "aciklama": "MASS-Kalkan yapay zekâ dayanıklılık raporu (ai_security/adversarial_eval.py)",
+  "fizik_korumasi_esikleri": {
+    "GAP_Z": 5.0,
+    "RESID_Z": 5.0
+  },
+  "fizik_korumasi_coklu_tohum": [
+    {
+      "seed": 2026,
+      "B": {
+        "precision": 1.0,
+        "recall": 0.95,
+        "f1": 0.9744,
+        "fpr": 0.0,
+        "tp": 76,
+        "fp": 0,
+        "fn": 4,
+        "tn": 720
+      },
+      "B_plus_kural_fizik": {
+        "precision": 0.9873,
+        "recall": 0.975,
+        "f1": 0.9811,
+        "fpr": 0.0014,
+        "tp": 78,
+        "fp": 1,
+        "fn": 2,
+        "tn": 719
+      },
+      "sktt_recall_B": 0.8,
+      "sktt_recall_B_plus_kural_fizik": 0.9
+    },
+    {
+      "seed": 11,
+      "B": {
+        "precision": 1.0,
+        "recall": 0.9375,
+        "f1": 0.9677,
+        "fpr": 0.0,
+        "tp": 75,
+        "fp": 0,
+        "fn": 5,
+        "tn": 720
+      },
+      "B_plus_kural_fizik": {
+        "precision": 0.9872,
+        "recall": 0.9625,
+        "f1": 0.9747,
+        "fpr": 0.0014,
+        "tp": 77,
+        "fp": 1,
+        "fn": 3,
+        "tn": 719
+      },
+      "sktt_recall_B": 0.75,
+      "sktt_recall_B_plus_kural_fizik": 0.85
+    },
+    {
+      "seed": 12,
+      "B": {
+        "precision": 0.9595,
+        "recall": 0.8875,
+        "f1": 0.9221,
+        "fpr": 0.0042,
+        "tp": 71,
+        "fp": 3,
+        "fn": 9,
+        "tn": 717
+      },
+      "B_plus_kural_fizik": {
+        "precision": 0.9494,
+        "recall": 0.9375,
+        "f1": 0.9434,
+        "fpr": 0.0056,
+        "tp": 75,
+        "fp": 4,
+        "fn": 5,
+        "tn": 716
+      },
+      "sktt_recall_B": 0.55,
+      "sktt_recall_B_plus_kural_fizik": 0.75
+    },
+    {
+      "seed": 13,
+      "B": {
+        "precision": 1.0,
+        "recall": 0.9375,
+        "f1": 0.9677,
+        "fpr": 0.0,
+        "tp": 75,
+        "fp": 0,
+        "fn": 5,
+        "tn": 720
+      },
+      "B_plus_kural_fizik": {
+        "precision": 0.9744,
+        "recall": 0.95,
+        "f1": 0.962,
+        "fpr": 0.0028,
+        "tp": 76,
+        "fp": 2,
+        "fn": 4,
+        "tn": 718
+      },
+      "sktt_recall_B": 0.75,
+      "sktt_recall_B_plus_kural_fizik": 0.8
+    },
+    {
+      "seed": 14,
+      "B": {
+        "precision": 0.9873,
+        "recall": 0.975,
+        "f1": 0.9811,
+        "fpr": 0.0014,
+        "tp": 78,
+        "fp": 1,
+        "fn": 2,
+        "tn": 719
+      },
+      "B_plus_kural_fizik": {
+        "precision": 0.9875,
+        "recall": 0.9875,
+        "f1": 0.9875,
+        "fpr": 0.0014,
+        "tp": 79,
+        "fp": 1,
+        "fn": 1,
+        "tn": 719
+      },
+      "sktt_recall_B": 0.9,
+      "sktt_recall_B_plus_kural_fizik": 0.95
+    }
+  ],
+  "ozet": {
+    "F1_B_ort": 0.9626,
+    "F1_B_arti_fizik_ort": 0.9697,
+    "SKTT_recall_B_ort": 0.75,
+    "SKTT_recall_B_arti_fizik_ort": 0.85,
+    "FPR_B_ort": 0.0011,
+    "FPR_B_arti_fizik_ort": 0.0025
+  },
+  "uyarlanabilir_saldirgan": {
+    "standart_egitim": {
+      "recall_model": {
+        "ADV_SKTT_SOFT": 0.0,
+        "ADV_SKTT_RAMP": 0.7,
+        "ADV_OPTICAL_LOW": 0.2,
+        "ADV_OPTICAL_NOLOG": 0.0,
+        "ADV_TARIFF_LOWDRIFT": 0.0,
+        "ADV_REPLAY_NOFLAG": 0.0,
+        "ADV_COLLUSION_4x15": 0.0
+      },
+      "recall_model_plus_kural_fizik": {
+        "ADV_SKTT_SOFT": 0.4,
+        "ADV_SKTT_RAMP": 0.8,
+        "ADV_OPTICAL_LOW": 0.2,
+        "ADV_OPTICAL_NOLOG": 0.2,
+        "ADV_TARIFF_LOWDRIFT": 0.0,
+        "ADV_REPLAY_NOFLAG": 0.0,
+        "ADV_COLLUSION_4x15": 0.2
+      },
+      "toplam_recall_model": 0.1125,
+      "toplam_recall_model_plus_kural_fizik": 0.25,
+      "fpr_model": 0.0,
+      "fpr_model_plus_kural_fizik": 0.04027777777777778,
+      "trafo_duzeyi": {
+        "kacirilan_saldirgan_iceren_trafo": 56,
+        "bunlardan_aciklanamayan_kayip_alarmi_veren": 40,
+        "saldirgan_icermeyen_trafo": 15,
+        "bunlardan_yanlis_alarm": 0
+      }
+    },
+    "saldirgan_ornekli_egitim": {
+      "recall_model": {
+        "ADV_SKTT_SOFT": 0.6,
+        "ADV_SKTT_RAMP": 1.0,
+        "ADV_OPTICAL_LOW": 0.9,
+        "ADV_OPTICAL_NOLOG": 1.0,
+        "ADV_TARIFF_LOWDRIFT": 1.0,
+        "ADV_REPLAY_NOFLAG": 0.7,
+        "ADV_COLLUSION_4x15": 0.65
+      },
+      "recall_model_plus_kural_fizik": {
+        "ADV_SKTT_SOFT": 0.6,
+        "ADV_SKTT_RAMP": 1.0,
+        "ADV_OPTICAL_LOW": 0.9,
+        "ADV_OPTICAL_NOLOG": 1.0,
+        "ADV_TARIFF_LOWDRIFT": 1.0,
+        "ADV_REPLAY_NOFLAG": 0.7,
+        "ADV_COLLUSION_4x15": 0.7
+      },
+      "toplam_recall_model": 0.8125,
+      "toplam_recall_model_plus_kural_fizik": 0.825,
+      "fpr_model": 0.009722222222222222,
+      "fpr_model_plus_kural_fizik": 0.013888888888888888,
+      "trafo_duzeyi": {
+        "kacirilan_saldirgan_iceren_trafo": 12,
+        "bunlardan_aciklanamayan_kayip_alarmi_veren": 4,
+        "saldirgan_icermeyen_trafo": 15,
+        "bunlardan_yanlis_alarm": 0
+      }
+    },
+    "saldirgan_ornekli_egitim_standart_dunyada": {
+      "precision": 0.9474,
+      "recall": 0.9,
+      "f1": 0.9231,
+      "fpr": 0.0056,
+      "tp": 72,
+      "fp": 4,
+      "fn": 8,
+      "tn": 716
+    }
+  },
+  "bir_saldiriyi_disarida_birakma": {
+    "SKTT_3000_EVASION": {
+      "recall_model": 0.0,
+      "recall_model_plus_kural_fizik": 0.5
+    },
+    "OSOS_PACKET_REPLAY": {
+      "recall_model": 1.0,
+      "recall_model_plus_kural_fizik": 1.0
+    },
+    "OPTICAL_PORT_TAMPER": {
+      "recall_model": 1.0,
+      "recall_model_plus_kural_fizik": 1.0
+    },
+    "TARIFF_TIME_SHIFT": {
+      "recall_model": 0.0,
+      "recall_model_plus_kural_fizik": 1.0
+    }
+  },
+  "sure_sn": 66.0
+}

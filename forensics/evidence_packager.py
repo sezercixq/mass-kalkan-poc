@@ -27,6 +27,7 @@ VEC_TR = {
     "OPTICAL_PORT_TAMPER": "Yetkisiz optik/RS-485 port müdahalesi – tüketim sıfırlama",
     "TARIFF_TIME_SHIFT": "Tarife saati kaydırma – puant tüketimin gece tarifesine taşınması",
     "BILINMEYEN_FDIA": "Sınıflandırılamayan sahte veri enjeksiyonu şüphesi",
+    "FIZIKSEL_ENERJI_ACIGI": "Trafo enerji dengesinde açıklanamayan kayıp; model işaretlemedi, fizik koruması yönlendirdi",
 }
 
 
@@ -49,7 +50,7 @@ def seal(body, prev_hash):
 
 
 # ------------------------------------------------------------------ delil üretimi
-def build_case_body(world, i, feat, pred_vector, proba, case_no, ground_truth=None):
+def build_case_body(world, i, feat, pred_vector, proba, case_no, ground_truth=None, provenance=None):
     """i. sayaç için adli delil gövdesini (henüz mühürlenmemiş) üretir."""
     W, D, WD = gen.HIST_DAYS, gen.DAYS, gen.WIN_DAYS
     m = world["meters"].iloc[i]
@@ -120,6 +121,12 @@ def build_case_body(world, i, feat, pred_vector, proba, case_no, ground_truth=No
             "min_sicaklik_c": round(float(np.min(world["temp_min"][W:])), 1),
             "resmi_tatil_gunleri": [str(dates[W + k].date()) for k in np.where(hol == 1)[0]],
             "gunluk_ort_sicaklik_c": [round(float(v), 1) for v in world["temp"][W:]],
+        }
+    if provenance is not None:                                # ROBUST: kararın yeniden üretilebilirliği
+        body["yeniden_uretilebilirlik"] = {
+            **provenance,
+            "ozellik_vektoru": {k: round(float(v), 5) for k, v in feat.items()
+                                if isinstance(v, (int, float, np.integer, np.floating))},
         }
     if ground_truth is not None:
         body["poc_dogrulama"] = {"laboratuvar_gercek_etiketi": ground_truth,
@@ -210,7 +217,7 @@ gerçek abone verisi içermez. İmza = SHA-256(kanonik JSON + önceki hash).</fo
 
 
 # ------------------------------------------------------------------ toplu paketleme
-def package_cases(world, X, det, outdir):
+def package_cases(world, X, det, outdir, provenance=None):
     """Hibrit modelin pozitif saydığı her sayaç için delil paketi üretir; zinciri kurar.
     Dönüş: (kayıtlar, zincir_başı_hash)"""
     outdir = Path(outdir)
@@ -219,8 +226,11 @@ def package_cases(world, X, det, outdir):
     prev, records, quarantine = GENESIS, [], []
     for n, i in enumerate(det.index[det.pred_hybrid == 1], start=1):
         case_no = f"VAKA_{n:04d}"
+        prov = None
+        if provenance is not None:
+            prov = {**provenance, "karar_katmani": str(det.karar_katmani[i]) if "karar_katmani" in det else "model"}
         body = build_case_body(world, int(i), X.iloc[i], det.tahmin_vektor[i], det.p_hybrid[i],
-                               case_no, det.gercek_etiket[i])
+                               case_no, det.gercek_etiket[i], provenance=prov)
         rec = seal(body, prev)
         prev = rec["butunluk_imzasi_sha256"]
         records.append(rec)

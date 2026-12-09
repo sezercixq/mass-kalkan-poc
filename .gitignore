@@ -19,3 +19,7 @@ outputs/adli_rapor_VAKA_*.html
 !outputs/adli_rapor_VAKA_0002.html
 outputs/features.csv
 outputs/detections.csv
+
+# ROBUST: model imzası yerel üretilir (model dosyasıyla birlikte); büyük ara çıktılar
+*.joblib.sig.json
+outputs/robust_detections.csv

@@ -107,10 +107,15 @@ def get_or_train_model(datadir=None, outdir=None):
     datadir = Path(datadir or HERE / "data"); outdir = Path(outdir or HERE / "outputs")
     mp = outdir / "model_hibrit.joblib"
     if mp.exists():
-        try:
-            return joblib.load(mp)
-        except Exception as exc:        # başka bir ortamda (sklearn/Python sürümü) üretilmiş model: yeniden eğit
-            print(f"[uyarı] kayıtlı model okunamadı ({type(exc).__name__}); yeniden eğitiliyor.")
+        from ai_security import integrity                    # ROBUST: imzası doğrulanmayan model yüklenmez
+        ok, msg = integrity.verify(mp)
+        if ok:
+            try:
+                return integrity.safe_joblib_load(mp)
+            except Exception as exc:    # başka bir ortamda (sklearn/Python sürümü) üretilmiş model: yeniden eğit
+                print(f"[uyarı] kayıtlı model okunamadı ({type(exc).__name__}); yeniden eğitiliyor.")
+        else:
+            print(f"[GÜVENLİK] Model yüklenmedi: {msg}. Model veriden yeniden eğitiliyor.")
     if not (datadir / "meters.csv").exists():
         gen.write_dataset(sim.simulate_world(), datadir)
     return train_and_save(gen.load_world(datadir), mp)
@@ -123,6 +128,8 @@ def train_and_save(world, path):
               "baseline": make_model().fit(X[CONS_FEATURES], y)}
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(bundle, path)
+    from ai_security import integrity                        # ROBUST: model dosyasını imzala
+    integrity.sign(path)
     return bundle
 
 

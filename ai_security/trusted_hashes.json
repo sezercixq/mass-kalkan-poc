@@ -1,0 +1,6 @@
+{
+  "aciklama": "Girdi veri setlerinin güvenilir SHA-256 değerleri. Veri bilerek değiştirildiğinde `python -m ai_security.integrity --record` ile güncelleyin ve commit edin.",
+  "dosyalar": {
+    "data/london_real_sample.csv.gz": "3a1ac0a993f295d96d87c42fad7911ddad0bc3f5cbaa5755aba5680144892756"
+  }
+}

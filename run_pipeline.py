@@ -21,8 +21,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
+import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
+from ai_security import adversarial_eval as robust, data_validation, integrity  # noqa: E402
 from data_governance import london_loader as ldn  # noqa: E402
 from data_governance import telemetry_generator as telem  # noqa: E402
 from detection_engine import hybrid_detector as det  # noqa: E402
@@ -43,6 +45,8 @@ def main():
 
     print("[1/5] Gerçek Londra tüketimi + hava durumu + resmî tatil + sanal trafo (DTR) + OSOS logu...")
     ldn.ensure_sample(a.raw, rebuild=a.rebuild_sample)
+    for rel, ok, msg in integrity.verify_trusted_inputs():          # ROBUST: girdi veri bütünlüğü
+        print(f"      Veri bütünlüğü {'OK' if ok else 'UYARI'}: {rel} {msg}")
     meta = json.loads((DATA / "london_sample_meta.json").read_text(encoding="utf-8"))
     print(f"      Kaynak: {meta['kaynak']}")
     print(f"      {meta['sayac']} gerçek sayaç | {meta['trafo']} sanal DTR | {meta['pencere'][0]} .. {meta['pencere'][1]} "
@@ -58,6 +62,8 @@ def main():
 
     print("[3/5] OSOS ağ logu kural motoru (network_security)...")
     world = telem.load_world(DATA)                    # CSV'den okunan veri, sonraki tüm adımların girdisi
+    issues = data_validation.assert_valid(world)      # ROBUST: şema + fiziksel tutarlılık (KRİTİK ise durur)
+    print(f"      Veri doğrulaması: {len(issues)} uyarı, kritik sorun yok")
     hits = osos.analyze(world)
     summ = osos.summarize(hits, world["labels"])
     osos.write_report(summ, OUT)
@@ -73,9 +79,35 @@ def main():
     agree = int(((feats.cyber_alarm_count.values > 0) == (hits.n_alarm.values > 0)).sum())
     print(f"      Kural motoru ↔ özellik çıkarımı tutarlılığı: {agree}/{len(feats)} sayaç")
 
-    print("[5/5] Adli bilişim delil kasası...")
+    print("[4b]  ROBUST füzyon: model + kural motoru (OSOS) + trafo enerji dengesi (fizik koruması)...")
     d = pd.read_csv(OUT / "detections.csv").fillna("")
-    records, head = pack.package_cases(world, feats, d, OUT)
+    final, layers, guard = robust.fuse(world, d.pred_hybrid.values == 1)
+    d["karar_katmani"] = np.where(layers["model"], "model", np.where(layers["kural"], "kural", np.where(layers["fizik"], "fizik", "")))
+    d.loc[layers["fizik"], "tahmin_vektor"] = "FIZIKSEL_ENERJI_ACIGI"
+    d.loc[layers["kural"] & ~layers["model"], "tahmin_vektor"] = [
+        det.infer_vector(feats.iloc[i]) for i in np.where(layers["kural"] & ~layers["model"])[0]]
+    d["pred_model"], d["pred_hybrid"] = d.pred_hybrid, final.astype(int)
+    d.to_csv(OUT / "robust_detections.csv", index=False)
+    guard.to_csv(OUT / "dtr_guard.csv", index=False)
+    lab = world["labels"].label.values
+    rm = {"model_B": det.metrics(d.y_true.values, d.pred_model.values),
+          "model_B_arti_kural_fizik": det.metrics(d.y_true.values, final.astype(int)),
+          "SKTT_recall": {"model_B": float(d.pred_model.values[lab == "SKTT_3000_EVASION"].mean()),
+                          "model_B_arti_kural_fizik": float(final[lab == "SKTT_3000_EVASION"].mean())},
+          "katman_katkisi": {k: int(v.sum()) for k, v in layers.items()},
+          "trafo_alarmi": int(guard.dtr_alarm.sum()), "aciklanamayan_kayip_alarmi": int(guard.unexplained_loss_alarm.sum())}
+    rm = json.loads(json.dumps(rm, default=float))
+    (OUT / "robust_metrics.json").write_text(json.dumps(rm, indent=2, ensure_ascii=False), encoding="utf-8")
+    for k in ("model_B", "model_B_arti_kural_fizik"):
+        m = rm[k]
+        print(f"      {k:26s} P=%{m['precision']*100:5.1f} R=%{m['recall']*100:5.1f} F1=%{m['f1']*100:5.1f} FPR=%{m['fpr']*100:4.1f}")
+    print(f"      SKTT recall: %{rm['SKTT_recall']['model_B']*100:.0f} -> %{rm['SKTT_recall']['model_B_arti_kural_fizik']*100:.0f} | "
+          f"açıklanamayan kayıp alarmı veren trafo: {rm['aciklanamayan_kayip_alarmi']}")
+
+    print("[5/5] Adli bilişim delil kasası...")
+    prov = {"model_sha256": integrity.sha256_file(OUT / "model_hibrit.joblib"),
+            "veri_sha256": integrity.sha256_file(ldn.SAMPLE_PATH)}
+    records, head = pack.package_cases(world, feats, d, OUT, provenance=prov)
     ok, _, msg = verifier.verify_chain(verifier.load_ledger(OUT))
     print(f"      {len(records)} vaka karantinaya alındı ({pack.QUARANTINE})")
     print(f"      Zincir doğrulama: {'OK' if ok else 'İHLAL'} – {msg}")
