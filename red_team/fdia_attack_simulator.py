@@ -11,7 +11,7 @@ import numpy as np
 
 from data_governance.quarantine_manager import sktt_policy_mask
 from data_governance.telemetry_generator import (
-    ATTACKS, BENIGN, DAYS, DTR_NOISE_SD, HIST_DAYS, N_PER_ATTACK, NATURAL_DIP,
+    ATTACKS, BENIGN, DAYS, DTR_NOISE_SD, HIST_DAYS, HOURLY_NOISE_SD, N_PER_ATTACK, NATURAL_DIP,
     NIGHT_H, PEAK_H, SEED, make_london_world)
 
 
@@ -70,9 +70,9 @@ def natural_behavior_labels(world):
     return vac, dip
 
 
-def simulate_world(seed=SEED, dtr_noise_sd=DTR_NOISE_SD, sample_path=None):
+def simulate_world(seed=SEED, dtr_noise_sd=DTR_NOISE_SD, sample_path=None, hourly_noise_sd=HOURLY_NOISE_SD):
     """Tam veri seti: gerçek Londra dünyası + gerçek masum anomali etiketleri + 4x20 saldırı."""
-    w = make_london_world(seed, dtr_noise_sd, sample_path)
+    w = make_london_world(seed, dtr_noise_sd, sample_path, hourly_noise_sd)
     rng = np.random.default_rng(seed + 1)
     m = w["meters"]
     vac, dip = natural_behavior_labels(w)

@@ -16,7 +16,7 @@ CONS_FEATURES = ["drop_ratio", "z_score", "peak_share_delta",
 NET_FEATURES = ["replay_cnt", "nonce_cnt", "optical_fail_cnt",
                 "max_clock_drift", "drift_days_gt120", "cyber_alarm_count"]
 BALANCE_FEATURES = ["dtr_gap_excess_ratio", "dtr_gap_z", "gap_explained", "drop_share_of_dtr",
-                    "in_best_subset", "unexplained_gap_z", "ols_beta", "ols_t"]
+                    "in_best_subset", "unexplained_gap_z", "ols_beta", "ols_t", "hr_beta", "hr_t"]
 WEATHER_FEATURES = ["temp_consumption_corr", "temp_corr_delta", "temp_adj_drop",
                     "cold_day_uplift_delta", "holiday_dev", "peer_norm_drop"]
 HYBRID_NO_WEATHER_FEATURES = CONS_FEATURES + NET_FEATURES + BALANCE_FEATURES      # ablasyon
@@ -116,6 +116,24 @@ def extract_features(world):
         tst[mem] = np.clip(coef[1:] / se, -10, 15)
     f["ols_beta"] = beta
     f["ols_t"] = tst
+    # --- Saatlik trafo atfı: trafo çıkışı saatlik ölçülür (SCADA/AMI). Kayıp oranı geçmişten kestirilir,
+    # y(h) = DTR(h)/(1+kayıp) - toplam raporlanan(h)  ~  sum_i beta_i * raporlanan_i(h).
+    # Saldırgan sayaçta beta ~ (1/k - 1) = 0.33-0.54 (SKTT ölçekleme), masumda ~0. Her sayacın saatlik profili
+    # farklı olduğundan 15 gün x 24 saat = 360 gözlem, günlük 15 gözleme göre atfı çok daha güçlü yapar.
+    loss_hat = dtr[:, :W].sum(axis=(1, 2)) / np.maximum(r_hist, 1e-9)
+    hb = np.zeros(N); ht = np.zeros(N)
+    for g in range(gen.N_DTR):
+        mem = np.where(idx == g)[0]
+        y = (dtr[g, W:] / loss_hat[g] - rep[mem, W:].sum(0)).reshape(-1)
+        A = rep[mem, W:].reshape(len(mem), -1).T
+        coef, *_ = np.linalg.lstsq(A, y, rcond=None)
+        resid = y - A @ coef
+        cov = np.linalg.pinv(A.T @ A) * (resid @ resid / max(len(y) - A.shape[1], 1))
+        se = np.sqrt(np.clip(np.diag(cov), 1e-12, None))
+        hb[mem] = np.clip(coef, -2, 3)
+        ht[mem] = np.clip(coef / se, -10, 30)
+    f["hr_beta"] = hb
+    f["hr_t"] = ht
     f["in_best_subset"] = in_best
     f["unexplained_gap_z"] = np.clip(unexpl[:], 0, 50)
     # --- Hava durumu + resmî tatil korelasyonlu özellikler (gerçek Londra sıcaklığı / UK bank holiday)

@@ -118,7 +118,7 @@ def explain(res, vec, is_att, daily_r, daily_t, exp, x, w):
     else:
         verdict = "Sistem bu sayaçta bir saldırı bulamadı (yanlış negatif)."
     how = {
-        "SKTT_3000_EVASION": "Sayacın raporu düştü, ama **trafo** (mahalleyi besleyen büyük cihaz) aynı enerjiyi vermeye devam etti. Trafodan çıkan ile sayaçların toplamı tutmayınca 'bir yerde enerji kayıp' denir. Bu yöntemi yakalamak en zor olanıdır (bizim sistemde %35).",
+        "SKTT_3000_EVASION": "Sayacın raporu düştü, ama **trafo** (mahalleyi besleyen büyük cihaz) aynı enerjiyi vermeye devam etti. Trafodan çıkan ile sayaçların toplamı tutmayınca 'bir yerde enerji kayıp' denir. Kaybın hangi sayaçtan geldiği, trafonun **saat saat** ölçümü ile her evin saat saat profili karşılaştırılarak bulunur. Bu yöntem en zor olanıdır; her zaman yakalanmaz (ölçümde yaklaşık 5 saldırıdan 4'ü).",
         "OSOS_PACKET_REPLAY": "Ağ kayıtlarında aynı paketin tekrar geldiği (**replay**) ve tek kullanımlık doğrulama kodunun (**nonce**) hatalı olduğu görüldü.",
         "OPTICAL_PORT_TAMPER": "Ağ kaydında **optik porttan yetkisiz giriş denemesi** var ve gün boyu okumalar sıfır.",
         "TARIFF_TIME_SHIFT": "Sayacın saati sunucunun saatinden **2 dakikadan fazla** sapmış (saat kayması). Normal sayaçlarda bu sapma birkaç saniyedir.",
@@ -479,8 +479,10 @@ with tab_model:
         st.dataframe(tbl.round(1), hide_index=True, width="stretch")
         if (OUT / "kanit_grafigi.png").exists():
             st.image(str(OUT / "kanit_grafigi.png"), caption="outputs/kanit_grafigi.png · pipeline tarafından üretilen kanıt grafiği")
-        st.warning("Dürüst not: SKTT limit kaçırma vektöründe MASS-Kalkan'ın recall'u (%35), klasik modelin (%50) altında kaldı. "
-                   "Aralık sonu tüketim artışı %25–35'lik ölçeklemeyi maskeliyor. Sentetik log imzaları ve İngiltere verisi diğer sınırlamalardır.")
+        sk = M["per_vector_recall"]["SKTT_3000_EVASION"]
+        st.warning(f"Dürüst not: SKTT limit kaçırma en zor vektördür (klasik %{sk['baseline']*100:.0f} → MASS-Kalkan %{sk['mass_kalkan']*100:.0f}). "
+                   "Bu kazanç, trafo çıkışının saatlik ve düşük gürültüyle ölçüldüğü varsayımına bağlıdır; ölçüm çok gürültülü olursa recall belirgin düşer. "
+                   "Sentetik log imzaları ve İngiltere verisi diğer sınırlamalardır.")
 
 
 # =========================================================================== 4) VERİ SETİ

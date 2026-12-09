@@ -21,6 +21,7 @@ from data_governance import london_loader as ldn
 # ----------------------------------------------------------------- sabitler
 SEED = 2026
 DTR_NOISE_SD = 0.010          # trafo çıkış ölçümü günlük bağıl gürültü (varsayım)
+HOURLY_NOISE_SD = 0.02        # trafo çıkış ölçümü saatlik bağımsız bağıl gürültü (varsayım)
 DAYS = ldn.DAYS
 WIN_DAYS = ldn.WIN_DAYS                        # analiz penceresi: son 15 gün (2013-12-22 .. 2014-01-05)
 HIST_DAYS = DAYS - WIN_DAYS                    # geçmiş (referans) dönemi
@@ -39,7 +40,7 @@ N_PER_ATTACK = 20
 
 
 # ------------------------------------------------------------ dünya kurulumu
-def make_london_world(seed=SEED, dtr_noise_sd=DTR_NOISE_SD, sample_path=None):
+def make_london_world(seed=SEED, dtr_noise_sd=DTR_NOISE_SD, sample_path=None, hourly_noise_sd=HOURLY_NOISE_SD):
     """Saldırısız dünya: gerçek Londra tüketimi + sanal DTR + OSOS logu (benign gürültülü)."""
     s = ldn.load_sample(sample_path or ldn.SAMPLE_PATH)
     rng = np.random.default_rng(seed)
@@ -77,6 +78,7 @@ def make_london_world(seed=SEED, dtr_noise_sd=DTR_NOISE_SD, sample_path=None):
         "temp": (s["tmin"] + s["tmax"]) / 2.0, "holiday": s["holiday"],
         "seed": seed,
     }
+    world["dtr_hnoise"] = np.random.default_rng(seed + 99).normal(0, hourly_noise_sd, (N_DTR, DAYS, 24))
     world["dtr"] = build_dtr(world)
     return world
 
@@ -89,6 +91,8 @@ def build_dtr(world):
     for g in range(N_DTR):
         s = true[idx == g].sum(axis=0)
         out[g] = s * (1 + world["dtr_loss"][g]) * (1 + world["dtr_noise"][g])[:, None]
+        if "dtr_hnoise" in world:
+            out[g] *= 1 + world["dtr_hnoise"][g]
     return out
 
 

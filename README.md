@@ -24,7 +24,7 @@ Bu depo, açık kaynak **Smart Meters in London** verisi üzerinde, DTR-gruplu 5
 | `informations_households.csv` | Tarife (Std/ToU) ve blok bilgisi |
 
 - **Seçim:** 800 sayacın 320'si (%40) yıllık tüketimi 3.000 kWh eşiğine yakın (SKTT bandı) olacak şekilde, kalanı rastgele (tohum 2026). Tarife: 627 Std, 173 ToU. Yıllık tüketim medyanı 3.461 kWh.
-- **Sanal trafo:** 800 sayaç → 80 DTR (DTR-001..080, her birinde 10 sayaç). DTR çıkış ölçümü = gerçek sayaç toplamı × (1 + %3–5 teknik kayıp) × (1 + %1 günlük ölçüm gürültüsü); bu bir **varsayımdır**.
+- **Sanal trafo:** 800 sayaç → 80 DTR (DTR-001..080, her birinde 10 sayaç). DTR çıkış ölçümü = gerçek sayaç toplamı × (1 + %3–5 teknik kayıp) × (1 + %1 günlük ölçüm gürültüsü) × (1 + %2 saatlik bağımsız ölçüm gürültüsü); bu bir **varsayımdır** ve sonuçlar bu ölçüm kalitesine duyarlıdır (aşağıda).
 - **Analiz penceresi:** son 15 gün (2013-12-22 → 2014-01-05, Noel/Boxing Day/Yılbaşı dahil); öncesi 75 gün referans. Takvim gerçek 2013-14 tarihleridir; "2027 SKTT limiti" politika senaryosu bu veriye uygulanmış varsayımdır.
 - **Gerçek masum davranış etiketleri (modelden bağımsız kural, fiziksel tüketimden):** `BENIGN_VACATION` = son 7 gün tüketimi geçmiş ortalamanın %40'ından az (28 sayaç); `NATURAL_DIP` = tatil olmayan, pencere ortalaması %75'in altında (52 sayaç). Bunlar enjekte edilmedi, gerçek veride vardı; saldırgan yalnızca bu iki grup dışındaki "aktif hane"leri hedefler.
 - **Saldırılar (her biri 20 sayaç):** `SKTT_3000_EVASION` (raporu %25–35 aşağı ölçekle), `OSOS_PACKET_REPLAY` (`replay_flag=1`, `nonce_error=1`), `OPTICAL_PORT_TAMPER` (`optical_port_auth_fail=1`, tüketim sıfır), `TARIFF_TIME_SHIFT` (17–22 pik tüketimin %85'i gece 00–06'ya, `clock_drift_sec>120`).
@@ -45,7 +45,7 @@ Bu depo, açık kaynak **Smart Meters in London** verisi üzerinde, DTR-gruplu 5
 
 Kısaca: ev = `meter_id` + `h00…h23` + `tariff`; hava durumu = `temp_min` + `temp_max`; tatil = `bank_holiday`. Hat çalışırken üretilen ara dosyalar (`data/` altındaki diğer CSV'ler, git'e girmez) şunlardır:
 - `meter_hourly.csv.gz`: `reported_kwh` = sayacın **bildirdiği** değer (saldırıya uğramış olabilir), `true_kwh` = **gerçekte** harcanan (Londra'daki orijinal değer).
-- `dtr_hourly.csv.gz`: trafonun ölçtüğü toplam enerji (sanal; 800 evin gerçek toplamı + %3–5 kayıp + %1 gürültü).
+- `dtr_hourly.csv.gz`: trafonun ölçtüğü toplam enerji (sanal; 800 evin gerçek toplamı + %3–5 kayıp + %1 günlük + %2 saatlik gürültü).
 - `osos_network_log.csv`: sayaç haberleşme logu (`replay_flag`, `nonce_error`, `optical_port_auth_fail`, `clock_drift_sec`). Londra verisinde böyle bir log yoktur, **sentetiktir**.
 - `ground_truth_labels.csv`: hangi evin saldırgan olduğu (değerlendirme anahtarı; modele girmez).
 
@@ -53,7 +53,7 @@ Kısaca: ev = `meter_id` + `h00…h23` + `tariff`; hava durumu = `temp_min` + `t
 
 ## Modeller
 - **Model A (Baseline):** yalnızca sayacın kendi tüketim özellikleri (düşüş oranı, z-skor, pik/gece payı değişimi, sıfır saat oranı, SKTT limit geçişi).
-- **Model B (MASS-Kalkan):** A + OSOS ağ logu (replay/nonce/optik port/saat kayması) + trafo enerji dengesi (DTR açığı z-skoru, OLS atfı, alt küme atfı) + **hava/tatil özellikleri**: `temp_consumption_corr` (sıcaklık–tüketim korelasyonu), `temp_corr_delta`, `temp_adj_drop` (hava-normalize düşüş), `cold_day_uplift_delta` (soğuk gün yük artışı), `holiday_dev` (resmî tatil tüketim sapması), `peer_norm_drop` (filo-normalize düşüş).
+- **Model B (MASS-Kalkan):** A + OSOS ağ logu (replay/nonce/optik port/saat kayması) + trafo enerji dengesi (DTR açığı z-skoru, günlük OLS atfı, alt küme atfı, **saatlik OLS atfı `hr_beta`/`hr_t`**) + **hava/tatil özellikleri**: `temp_consumption_corr` (sıcaklık–tüketim korelasyonu), `temp_corr_delta`, `temp_adj_drop` (hava-normalize düşüş), `cold_day_uplift_delta` (soğuk gün yük artışı), `holiday_dev` (resmî tatil tüketim sapması), `peer_norm_drop` (filo-normalize düşüş).
 - İkisi de aynı RandomForest (300 ağaç, `min_samples_leaf=2`, `max_features=0.5`, `class_weight=balanced_subsample`); fark yalnızca özellik kümesidir. Değerlendirme: aynı trafodaki sayaçlar hiç hem eğitimde hem testte olmayacak şekilde **GroupKFold(5), grup = DTR**.
 
 ## Deneysel sonuçlar (`outputs/metrics.json`)
@@ -61,27 +61,38 @@ Kısaca: ev = `meter_id` + `h00…h23` + `tariff`; hava durumu = `temp_min` + `t
 
 | Model | Precision | Recall | F1 | False Positive Rate |
 |---|---|---|---|---|
-| A · Sadece tüketim (baseline) | %74,3 | %68,8 | %71,4 | %2,6 |
-| B · MASS-Kalkan (tüketim + hava/tatil + OSOS + DTR) | **%97,1** | **%83,8** | **%89,9** | **%0,3** |
-| (ablasyon) B, hava/tatil özellikleri olmadan | %91,7 | %82,5 | %86,8 | %0,8 |
+| A · Sadece tüketim (baseline) | %75,3 | %68,8 | %71,9 | %2,5 |
+| B · MASS-Kalkan (tüketim + hava/tatil + OSOS + DTR) | **%100,0** | **%95,0** | **%97,4** | **%0,0** |
+| (ablasyon) B, hava/tatil özellikleri olmadan | %100,0 | %96,2 | %98,1 | %0,0 |
 
 | Vektör / grup | Recall (A → B) |
 |---|---|
 | OSOS_PACKET_REPLAY | %30 → %100 |
 | OPTICAL_PORT_TAMPER | %95 → %100 |
 | TARIFF_TIME_SHIFT | %100 → %100 |
-| SKTT_3000_EVASION | %50 → **%35** |
-| Gerçek tatil → yanlış alarm | 5/28 → 0/28 |
-| Doğal düşüş → yanlış alarm | 8/52 → 1/52 |
+| SKTT_3000_EVASION | %50 → **%80** |
+| Gerçek tatil → yanlış alarm | 4/28 → 0/28 |
+| Doğal düşüş → yanlış alarm | 8/52 → 0/52 |
 
-**Dayanıklılık** (5 tohum; `python -m detection_engine.hybrid_detector --robustness`): Model B F1 = %88,3 – %89,9 (ort. %89,2 ± 0,8), FPR ort. %0,4; Model A F1 = %65,3 – %75,4 (ort. %69,9), FPR ort. %2,0. Trafo ölçüm gürültüsü %0,5 / %1 / %2 iken B'nin F1 ortalaması %90,0 / %89,2 / %89,1.
+**Dayanıklılık** (`python -m detection_engine.hybrid_detector --robustness`, `outputs/robustness.csv`). Varsayılan ölçüm kalitesinde 5 tohum: Model B F1 ort. %96,3 ± 2,3 (en düşük %92,2), SKTT recall ort. %75 (%55–%90), FPR ≈ %0,1; Model A F1 ort. %69,9, FPR %2,0.
+
+**Trafo ölçüm kalitesine duyarlılık** (2 tohum ortalaması):
+
+| Trafo saatlik gürültü | B · F1 | B · SKTT recall |
+|---|---|---|
+| %0 | %97,4 | %80 |
+| %2 (varsayılan; 5 tohum) | %96,3 | %75 |
+| %5 | %97,1 | %80 |
+| %10 | %93,7 | %55 |
+
+Saatlik atfın SKTT'deki kazancı, trafo ölçümünün kalitesine bağlıdır. Ölçüm çok gürültülü ise (%10 saatlik, ayrıca ölçülmeyen yük) SKTT recall'u %40–55 düzeyine, yani baseline'ın (%50) yakınına iner.
 
 ## Dürüst sınırlamalar
-1. **SKTT kaçırma, gerçek veride tespit edilemeyen tek vektör:** recall B'de %35 ve baseline'ın (%50) altında. Ağ izi yok; gerçek hanelerin günlük dalgalanması (medyan CV ≈ %25) ve 80 trafoda enerji açığı üreten 60 saldırı (SKTT + replay + optik) varken trafo içi atıf zorlaşıyor. B'nin üstünlüğü replay/optik/tarife vektörlerinden ve yanlış alarmların düşmesinden gelir. Peer-normalize beklenti ve açık–rapor birlikte-hareket regresyonu denendi, 3 tohumda anlamlı iyileşme vermedi; eklenmedi.
+1. **SKTT en zor vektör ve trafo ölçümüne bağımlı:** ağ izi yok; gerçek hanelerin günlük dalgalanması (medyan CV ≈ %25) tüketim tarafından ayrımı zorlaştırır. İlk sürümde günlük atıf yalnızca %35 recall verdi (baseline %50). Trafo çıkışının **saatlik** ölçüldüğü varsayımıyla saatlik regresyon atfı (360 gözlem/trafo) eklenince %80'e çıktı (tohumlar arası %55–%90). Bu kazanç, trafoda saatlik ölçüm bulunması, ölçülmeyen yükün düşük olması ve gürültünün sınırlı olmasına bağlıdır (yukarıdaki duyarlılık tablosu). Gerçek şebekede doğrulanmadı.
 2. Replay/optik/tarife vektörlerinin yüksek recall'u, **sentetik log imzasının** ayırt edici olmasına dayanır; gerçek OSOS trafiğinde aynı ayrım garanti değildir.
 3. Gerçek olan tüketim ve hava/tatildir; DTR ölçümü, loglar ve saldırılar tasarlanmış katmandır ve aynı ekip tarafından tasarlanmıştır (tasarım yanlılığı riski).
 4. Londra hanehalkı ≠ Türkiye aboneleri; tarife, iklim ve tüketim kültürü farklıdır. Resmî tatil olarak İngiltere takvimi kullanıldı.
-5. Hava/tatil özelliklerinin katkısı ablasyonda F1 +3,1 puan (%86,8 → %89,9); tek bölünmede gürültü sınırında olabilir.
+5. **Hava/tatil özelliklerinin ölçülebilir katkısı kalmadı:** saatlik trafo atfı eklenince ablasyonda F1 %98,1 (hava/tatil yok) ve %97,4 (var), fark 1 sayaç ve gürültü düzeyindedir. Hava/tatil bilgisi bu PoC'de başarım artışı değil, açıklanabilirlik ve masum tatil/doğal düşüş etiketlemesi için kullanılıyor. Hava/tatil özelliklerinin SKTT atfı yokken (günlük sürüm) F1'i %86,8 → %89,9 yükselttiği önceki ölçüm de tutarlı bir bulgudur.
 6. Dashboard aynı 800 gerçek sayacı kullanır (saldırı yerleşimi ve log/DTR gürültüsü farklıdır); başarım rakamları yalnızca çapraz doğrulamadan gelir.
 
 ## Ekip ve GitHub sorumlulukları

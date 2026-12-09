@@ -189,19 +189,23 @@ def main():
 def robustness():
     """Farklı rastgele tohumlar ve trafo ölçüm gürültüsü için tekrar eden deney (isteğe bağlı)."""
     rows = []
-    for nz, seeds in [(0.010, [2026, 11, 12, 13, 14]), (0.005, [2026, 11]), (0.020, [2026, 11])]:
+    plan = [(0.010, 0.02, [2026, 11, 12, 13, 14]), (0.005, 0.02, [2026, 11]), (0.020, 0.02, [2026, 11]),
+            (0.010, 0.0, [2026, 11]), (0.010, 0.05, [2026, 11]), (0.010, 0.10, [2026, 11])]
+    for nz, hz, seeds in plan:
         for sd in seeds:
-            w = sim.simulate_world(sd, nz)
+            w = sim.simulate_world(sd, nz, hourly_noise_sd=hz)
             X = extract_features(w)
             y = w["labels"].label.isin(gen.ATTACKS).astype(int).values
             g = w["meters"].dtr_idx.values
-            mh = metrics(y, (oof_predict(X[HYBRID_FEATURES], y, g) >= 0.5).astype(int))
+            ph = oof_predict(X[HYBRID_FEATURES], y, g)
+            mh = metrics(y, (ph >= 0.5).astype(int))
             mb = metrics(y, (oof_predict(X[CONS_FEATURES], y, g) >= 0.5).astype(int))
-            rows.append({"dtr_noise_sd": nz, "seed": sd, "hybrid_f1": mh["f1"], "hybrid_fpr": mh["fpr"],
+            sk = (w["labels"].label.values == "SKTT_3000_EVASION")
+            rows.append({"dtr_noise_sd": nz, "dtr_hourly_noise_sd": hz, "seed": sd, "sktt_recall": float((ph[sk] >= 0.5).mean()), "hybrid_f1": mh["f1"], "hybrid_fpr": mh["fpr"],
                          "baseline_f1": mb["f1"], "baseline_fpr": mb["fpr"]})
             print(rows[-1], flush=True)
     df = pd.DataFrame(rows)
-    print(df.groupby("dtr_noise_sd")[["hybrid_f1", "hybrid_fpr", "baseline_f1", "baseline_fpr"]].agg(["mean", "std"]).round(3))
+    print(df.groupby(["dtr_noise_sd", "dtr_hourly_noise_sd"])[["hybrid_f1", "hybrid_fpr", "sktt_recall", "baseline_f1", "baseline_fpr"]].agg(["mean", "std"]).round(3))
     (HERE / "outputs").mkdir(exist_ok=True)
     df.to_csv(HERE / "outputs" / "robustness.csv", index=False)
 
