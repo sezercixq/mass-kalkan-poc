@@ -30,6 +30,27 @@ Bu depo, açık kaynak **Smart Meters in London** verisi üzerinde, DTR-gruplu 5
 - **Saldırılar (her biri 20 sayaç):** `SKTT_3000_EVASION` (raporu %25–35 aşağı ölçekle), `OSOS_PACKET_REPLAY` (`replay_flag=1`, `nonce_error=1`), `OPTICAL_PORT_TAMPER` (`optical_port_auth_fail=1`, tüketim sıfır), `TARIFF_TIME_SHIFT` (17–22 pik tüketimin %85'i gece 00–06'ya, `clock_drift_sec>120`).
 - **İşlenmiş örnek:** `data/london_real_sample.csv.gz` (3,4 MB). Ham veri olmadan da hat çalışır; ham veriden yeniden üretmek için `python run_pipeline.py --rebuild-sample --raw C:\london_raw`.
 
+## Veri sözlüğü: hangi sütun ev, hangisi hava, hangisi bizim eklediğimiz?
+`data/london_real_sample.csv.gz` içindeki **her satır = 1 ev (sayaç) × 1 gün**. Toplam 800 ev × 90 gün = 72.000 satır.
+
+| Sütun | Ne anlama geliyor? | Kaynak |
+|---|---|---|
+| `meter_id` | Londra'daki gerçek evin sayaç kodu (ör. MAC003470) | GERÇEK · **ev** |
+| `h00` … `h23` | Evin o gün saat saat harcadığı elektrik (kWh). `h18` = akşam 18:00–19:00 | GERÇEK · **ev** |
+| `tariff` | Std = tek tarife, ToU = gün içi saate göre değişen fiyat | GERÇEK · **ev** |
+| `day` | Takvim günü (2013-10-08 … 2014-01-05) | GERÇEK |
+| `temp_min`, `temp_max` | O gün Londra'da gecenin en düşük / günün en yüksek sıcaklığı (°C) | GERÇEK · **hava durumu** |
+| `bank_holiday` | 1 = o gün İngiltere resmî tatili (25 Ara, 26 Ara, 1 Oca), 0 = normal gün | GERÇEK · **tatil** |
+| `dtr_id` | Evin bağlı olduğu trafo (DTR-001…080). Londra verisinde trafo bilgisi yoktur; 800 evi 10'arlı gruplara **biz atadık** | VARSAYIM |
+
+Kısaca: ev = `meter_id` + `h00…h23` + `tariff`; hava durumu = `temp_min` + `temp_max`; tatil = `bank_holiday`. Hat çalışırken üretilen ara dosyalar (`data/` altındaki diğer CSV'ler, git'e girmez) şunlardır:
+- `meter_hourly.csv.gz`: `reported_kwh` = sayacın **bildirdiği** değer (saldırıya uğramış olabilir), `true_kwh` = **gerçekte** harcanan (Londra'daki orijinal değer).
+- `dtr_hourly.csv.gz`: trafonun ölçtüğü toplam enerji (sanal; 800 evin gerçek toplamı + %3–5 kayıp + %1 gürültü).
+- `osos_network_log.csv`: sayaç haberleşme logu (`replay_flag`, `nonce_error`, `optical_port_auth_fail`, `clock_drift_sec`). Londra verisinde böyle bir log yoktur, **sentetiktir**.
+- `ground_truth_labels.csv`: hangi evin saldırgan olduğu (değerlendirme anahtarı; modele girmez).
+
+**Gerçek olan:** ev tüketimi, hava, tatil. **Bizim eklediğimiz (sentetik):** 80 ev üzerindeki 4 saldırı, OSOS logları ve trafo ölçümü. Saldırıları gerçek veriye enjekte etmeden tespit başarımı ölçülemez; bu yüzden bu katman projenin gereğidir ve açıkça etiketlenir.
+
 ## Modeller
 - **Model A (Baseline):** yalnızca sayacın kendi tüketim özellikleri (düşüş oranı, z-skor, pik/gece payı değişimi, sıfır saat oranı, SKTT limit geçişi).
 - **Model B (MASS-Kalkan):** A + OSOS ağ logu (replay/nonce/optik port/saat kayması) + trafo enerji dengesi (DTR açığı z-skoru, OLS atfı, alt küme atfı) + **hava/tatil özellikleri**: `temp_consumption_corr` (sıcaklık–tüketim korelasyonu), `temp_corr_delta`, `temp_adj_drop` (hava-normalize düşüş), `cold_day_uplift_delta` (soğuk gün yük artışı), `holiday_dev` (resmî tatil tüketim sapması), `peer_norm_drop` (filo-normalize düşüş).
