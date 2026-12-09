@@ -4,3 +4,4 @@ scikit-learn
 matplotlib
 streamlit>=1.50
 joblib
+plotly>=5.20

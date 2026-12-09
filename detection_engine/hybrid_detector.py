@@ -38,7 +38,7 @@ def infer_vector(r):
         return "OSOS_PACKET_REPLAY"
     if r["drift_days_gt120"] >= 3:
         return "TARIFF_TIME_SHIFT"
-    if r["in_best_subset"] == 1 and r["drop_ratio"] > 0.10:
+    if (r["in_best_subset"] == 1 and r["drop_ratio"] > 0.10) or (r["hr_t"] >= 4 and 0.15 <= r["hr_beta"] <= 1.2):
         return "SKTT_3000_EVASION"
     return "BILINMEYEN_FDIA"
 
