@@ -1058,6 +1058,9 @@ with tab_model:
                 st.caption("Kural + fizik koruması, modelin kaçırdığı vakaları ek bir katmanla yakalar; küçük bir yanlış alarm bedeliyle gelir.")
         if (OUT / "kanit_grafigi.png").exists():
             st.image(str(OUT / "kanit_grafigi.png"), caption="outputs/kanit_grafigi.png · pipeline tarafından üretilen kanıt grafiği")
+        if (OUT / "kanit_grafigi_robust.png").exists():
+            st.image(str(OUT / "kanit_grafigi_robust.png"), caption="outputs/kanit_grafigi_robust.png · klasik, hibrit ve ROBUST karşılaştırması ve saldırı türüne göre recall "
+                     "(python -m detection_engine.make_charts ile metrics.json'dan yeniden üretilir)")
         sk = M["per_vector_recall"]["SKTT_3000_EVASION"]
         st.warning(f"Dürüst not: SKTT limit kaçırma en zor vektördür (klasik %{sk['baseline']*100:.0f} → MASS-Kalkan %{sk['mass_kalkan']*100:.0f}). "
                    "Bu kazanç, trafo çıkışının saatlik ve düşük gürültüyle ölçüldüğü varsayımına bağlıdır; ölçüm çok gürültülü olursa recall belirgin düşer. "
