@@ -219,3 +219,5 @@ Skor: %40 alarmlı sayaç oranı, %25 en riskli 3 sayacın ortalaması, %25 traf
 
 Dürüst not: Londra verisinde hane veya trafo konumu yoktur; haritadaki yerleşim simüledir (8 bölge x 10 trafo). Gerçek dağıtım şirketinde koordinatlar kendi kayıtlarından gelir.
 
+
+**Hane düzeyi yakın plan (simüle).** Her trafonun ~110 m kapsama alanı çizilir ve bağlı 10 hane bu dairenin içine yerleştirilir (sabit tohumla, her açılışta aynı). Hane noktaları risk skoruna göre renklenir, hane seçilip doğrudan o haneye saha ekibi sevk edilebilir; iş emrine konum yazılır. Londra verisinde hane veya trafo koordinatı yoktur, tüm konumlar simüledir. Gerçek bir dağıtım şirketinde bu koordinatlar CBS ve abone kayıt sisteminden gelir, aynı ekran eve nokta atışı sevk sağlar.

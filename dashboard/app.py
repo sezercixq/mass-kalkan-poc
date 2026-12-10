@@ -274,7 +274,7 @@ VAC, DIP = sim.natural_behavior_labels(clean)
 S = st.session_state
 S.setdefault("t", NW - 1); S.setdefault("playing", False); S.setdefault("speed", 1.0)
 S.setdefault("ledger", []); S.setdefault("runs", 0); S.setdefault("scn", SC[0][0]); S.setdefault("sel", None)
-S.setdefault("last_rows", ()); S.setdefault("dispatch", []); S.setdefault("geo_sel", None); S.setdefault("geo_last", ())
+S.setdefault("last_rows", ()); S.setdefault("dispatch", []); S.setdefault("geo_sel", None); S.setdefault("geo_last", ()); S.setdefault("house_sel", None); S.setdefault("house_last_tbl", ()); S.setdefault("house_last_map", ())
 
 # --------------------------------------------------------------------------- başlık
 st.markdown("""<div class="topbar"><div><div class="t">MASS-Kalkan | Siber-Fiziksel Enerji Veri Bütünlüğü Platformu</div>
@@ -296,6 +296,24 @@ DTR_POS = [(REG[g // 10][1] + _prng.uniform(-.014, .014), REG[g // 10][2] + _prn
 LEVELS = [(60, "Kritik", "Acil saha ekibi sevk et"), (40, "Yüksek", "24 saat içinde saha kontrolü"),
           (20, "İzle", "Uzaktan izlemeye devam"), (0, "Normal", "İşlem gerekmiyor")]
 LEVEL_CLS = {"Kritik": "alarm", "Yüksek": "alarm", "İzle": "watch", "Normal": "ok"}
+
+
+R_M = 110.0  # trafo kapsama yarıçapı (m), simüle
+
+
+def house_pos(dtr_idx):
+    """Her sayaç (hane) için, bağlı olduğu trafonun kapsama dairesi içinde SİMÜLE konum. Sabit tohum, her açılışta aynı."""
+    r = np.random.default_rng(11)
+    n = len(dtr_idx)
+    ang, rad = r.uniform(0, 2 * np.pi, n), R_M * np.sqrt(r.uniform(0.08, 1, n))
+    dlat = rad * np.sin(ang) / 111_320.0
+    dlon = rad * np.cos(ang) / (111_320.0 * np.cos(np.radians(51.5)))
+    return np.array([(DTR_POS[g][0] + a, DTR_POS[g][1] + b) for g, a, b in zip(dtr_idx, dlat, dlon)])
+
+
+def circle_ll(lat, lon, rm=R_M, n=60):
+    a = np.linspace(0, 2 * np.pi, n)
+    return lat + rm * np.sin(a) / 111_320.0, lon + rm * np.cos(a) / (111_320.0 * np.cos(np.radians(51.5)))
 
 
 def level_of(score):
@@ -340,11 +358,22 @@ def do_dispatch(r):
         st.warning(f"{r['DTR']} için iş emri zaten açık.")
         return
     S.dispatch.append({"İş emri": f"IE-{len(S.dispatch) + 1:04d}", "Zaman": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M:%S"),
-                       "Hedef": r["DTR"], "Bölge": r["Bölge"], "Skor": int(r["Skor"]), "Öncelik": r["Seviye"],
+                       "Hedef": r["DTR"], "Bölge": r["Bölge"], "Konum (simüle)": f"{r['lat']:.5f}, {r['lon']:.5f}",
+                       "Skor": int(r["Skor"]), "Öncelik": r["Seviye"],
                        "Gerekçe": f"{int(r['Alarmlı sayaç'])} alarmlı sayaç, trafo açığı %{r['Trafo açığı %']:.1f}, "
                                   f"{int(r['Siber olay (sayaç)'])} sayaçta siber olay",
                        "Durum": "Sevk edildi"})
     st.success(f"{r['DTR']} için saha ekibi sevk edildi (iş emri IE-{len(S.dispatch):04d}).")
+
+
+def do_dispatch_house(mid, region, lat, lon, score, label, why):
+    if any(d["Hedef"] == mid for d in S.dispatch):
+        st.warning(f"{mid} için iş emri zaten açık.")
+        return
+    S.dispatch.append({"İş emri": f"IE-{len(S.dispatch) + 1:04d}", "Zaman": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M:%S"),
+                       "Hedef": mid, "Bölge": region, "Konum (simüle)": f"{lat:.5f}, {lon:.5f}", "Skor": int(score),
+                       "Öncelik": label, "Gerekçe": why, "Durum": "Sevk edildi"})
+    st.success(f"{mid} haneye saha ekibi sevk edildi (iş emri IE-{len(S.dispatch):04d}).")
 
 
 def meter_detail(L, i, t):
@@ -577,7 +606,7 @@ with tab_geo:
     L = get_live()
     t = S.t
     rt = region_table(L, t)
-    st.caption("Londra verisinde hane veya trafo konumu yoktur; haritadaki yerleşim simüledir (8 bölge, her biri 10 trafo, merkezî Londra çevresinde). "
+    st.caption("Londra verisinde hane veya trafo konumu yoktur; trafo ve hane konumları simüledir (8 bölge, her biri 10 trafo, her trafoda 10 hane; merkezî Londra çevresinde). "
                "Risk skorları ise gerçek tüketim verisi ve enjekte edilen saldırılardan hesaplanır. Model aynı sayaçlarla eğitildiği için skorlar eğitim içidir.")
     k = st.columns(4)
     nk, ny = int((rt.Seviye == "Kritik").sum()), int((rt.Seviye == "Yüksek").sum())
@@ -588,31 +617,25 @@ with tab_geo:
     k[3].markdown(card("Açık iş emri", f"{len(S.dispatch)}", "sevk edilen saha ekibi"), unsafe_allow_html=True)
     st.write("")
 
+    w_, ldf_ = L["w"], L["df"]
+    hp = house_pos(w_["meters"].dtr_idx.values)
+    vis_ = (ldf_.ev.values <= t) if t >= 0 else np.zeros(len(ldf_), bool)
+    risk_ = np.array([int(round(ldf_.p_mk.values[j] * 100)) if vis_[j] else 0 for j in range(len(ldf_))])
+    done = set(d["Hedef"] for d in S.dispatch)
+    sent = rt[rt.DTR.isin(done)]
+
+    def sel_pts(key):
+        try:
+            return tuple(sorted((int(q.get("curve_number", 0)), int(q.get("point_index", 0))) for q in S[key]["selection"]["points"]))
+        except Exception:
+            return ()
+
+    pts = sel_pts("geo_map")
+    if pts and pts != S.geo_last and pts[0][0] == (1 if len(sent) else 0):
+        S.geo_sel = pts[0][1]
+    S.geo_last = pts
+
     mc, dc = st.columns([2, 1.15])
-    with mc:
-        st.markdown("**Trafo bazlı risk haritası** (nokta büyüklüğü ve renk = skor; koyu halka = saha ekibi sevk edildi)")
-        done = set(d["Hedef"] for d in S.dispatch)
-        sent = rt[rt.DTR.isin(done)]
-        fig = go.Figure()
-        if len(sent):
-            fig.add_trace(go.Scattermap(lat=sent.lat, lon=sent.lon, mode="markers", hoverinfo="skip", showlegend=False,
-                                        marker=dict(size=(14 + sent.Skor / 4 + 9).tolist(), color=NAVY)))
-        hov = [f"{r.DTR} · {r['Bölge']}<br>Skor {r.Skor} ({r.Seviye})<br>Alarmlı sayaç {r['Alarmlı sayaç']} · trafo açığı %{r['Trafo açığı %']:.1f}"
-               for _, r in rt.iterrows()]
-        fig.add_trace(go.Scattermap(lat=rt.lat, lon=rt.lon, mode="markers", showlegend=False, text=hov, hoverinfo="text",
-                                    marker=dict(size=(12 + rt.Skor / 4).tolist(), color=rt.Skor.tolist(), cmin=0, cmax=100,
-                                                colorscale=[[0, "#BFDBFE"], [0.2, "#93C5FD"], [0.4, "#FBBF24"], [0.6, "#F97316"], [1, "#DC2626"]],
-                                                colorbar=dict(title="Skor", thickness=10, len=0.6))))
-        fig.update_layout(map=dict(style="open-street-map", center=dict(lat=51.50, lon=-0.09), zoom=9.6),
-                          height=520, margin=dict(l=0, r=0, t=0, b=0), template="plotly_white")
-        evm = st.plotly_chart(fig, width="stretch", on_select="rerun", selection_mode="points", key="geo_map",
-                              config={"displayModeBar": False})
-        pts = tuple(sorted((q.get("curve_number", 0), q.get("point_index", 0)) for q in (evm.selection.points if evm and evm.selection else [])))
-        if pts and pts != S.geo_last:
-            c_, pi_ = pts[0]
-            S.geo_sel = int(pi_) if c_ == (1 if len(sent) else 0) else S.geo_sel
-        S.geo_last = pts
-        st.caption("Haritadaki bir noktaya tıklayın ya da sağdan trafo seçin. Harita altlığı internet gerektirir; bağlantı yoksa noktalar boş zeminde görünür.")
     with dc:
         order = rt.sort_values("Skor", ascending=False)
         opts = order.DTR.tolist()
@@ -621,8 +644,10 @@ with tab_geo:
                             format_func=lambda d: f"{d} · skor {int(rt.Skor[int(d[4:]) - 1])} · {rt.Bölge[int(d[4:]) - 1]}")
         g = int(pick[4:]) - 1
         r = rt.iloc[g]
+        mem = np.where(w_["meters"].dtr_idx.values == g)[0]
         c1_, c2_ = st.columns([2, 1.2])
-        c1_.markdown(f'<div class="mtitle">{r.DTR} · {r["Bölge"]}</div><div class="msub">10 sayaç bağlı</div>', unsafe_allow_html=True)
+        c1_.markdown(f'<div class="mtitle">{r.DTR} · {r["Bölge"]}</div><div class="msub">{len(mem)} hane, kapsama yarıçapı ~{R_M:.0f} m (simüle)</div>',
+                     unsafe_allow_html=True)
         c2_.markdown(f'<div class="riskbox"><span class="rs">{r.Skor}</span><span class="chip {LEVEL_CLS[r.Seviye]}">{r.Seviye.upper()}</span></div>',
                      unsafe_allow_html=True)
         st.dataframe(pd.DataFrame([
@@ -635,14 +660,76 @@ with tab_geo:
         st.write("")
         if st.button(f"Saha ekibi sevk et ({r.DTR})", type="primary", width="stretch", key="disp_geo", disabled=r.Skor < 20):
             do_dispatch(r)
-        w_ = L["w"]
-        mem = np.where(w_["meters"].dtr_idx.values == g)[0]
-        ldf_ = L["df"]
-        vis_ = ldf_.ev.values <= t
-        mt_ = pd.DataFrame({"Sayaç": ldf_.Sayaç.values[mem],
-                            "Risk": [int(round(ldf_.p_mk.values[j] * 100)) if vis_[j] and t >= 0 else 0 for j in mem]})
+
+        st.markdown("**Haneler** (satıra ya da yakın plan haritadaki noktaya tıklayın)")
+        mem_sorted = sorted(mem, key=lambda j: -risk_[j])
+        mt_ = pd.DataFrame({"Sayaç": [ldf_.Sayaç.values[j] for j in mem_sorted], "Risk": [int(risk_[j]) for j in mem_sorted]})
         mt_["Durum"] = [status_of(v, 0.0)[0] for v in mt_.Risk]
-        st.dataframe(mt_.sort_values("Risk", ascending=False), hide_index=True, width="stretch", height=250)
+        ev_t = st.dataframe(mt_, hide_index=True, width="stretch", height=250, on_select="rerun", selection_mode="single-row", key="house_tbl")
+        rows_ = tuple(ev_t.selection.rows) if ev_t and ev_t.selection else ()
+        if rows_ and rows_ != S.house_last_tbl:
+            S.house_sel = int(mem_sorted[rows_[0]])
+        S.house_last_tbl = rows_
+        ptc = sel_pts("geo_map_c")
+        if ptc and ptc != S.house_last_map and ptc[0][0] == 1 and ptc[0][1] < len(mem):
+            S.house_sel = int(mem[ptc[0][1]])
+        S.house_last_map = ptc
+        if S.house_sel is not None and S.house_sel not in mem:
+            S.house_sel = None
+        hs = S.house_sel
+        if hs is not None:
+            mrow = w_["meters"].iloc[hs]
+            lab_, cls_ = status_of(int(risk_[hs]), 0.0)
+            st.markdown(f'<div class="mtitle">{mrow.meter_id} · {mrow.subscriber_type}</div>'
+                        f'<div class="msub">Konum (simüle): {hp[hs][0]:.5f}, {hp[hs][1]:.5f} · trafoya bağlı hane</div>'
+                        f'<div class="riskbox"><span class="rs">{int(risk_[hs])}</span><span class="chip {cls_}">{lab_}</span></div>',
+                        unsafe_allow_html=True)
+            if st.button(f"Bu haneye saha ekibi sevk et ({mrow.meter_id})", width="stretch", key="disp_house", disabled=risk_[hs] < 20):
+                do_dispatch_house(mrow.meter_id, r["Bölge"], hp[hs][0], hp[hs][1], risk_[hs], lab_,
+                                  f"Hane düzeyi risk {int(risk_[hs])}, bağlı olduğu {r.DTR} skoru {r.Skor}")
+
+    with mc:
+        view = st.radio("Görünüm", ["Tüm şehir (80 trafo)", "Seçili trafo yakın plan (10 hane)"], horizontal=True, label_visibility="collapsed")
+        if view.startswith("Tüm"):
+            st.markdown("**Trafo bazlı risk haritası** (nokta büyüklüğü ve renk = skor; koyu halka = saha ekibi sevk edildi)")
+            fig = go.Figure()
+            if len(sent):
+                fig.add_trace(go.Scattermap(lat=sent.lat, lon=sent.lon, mode="markers", hoverinfo="skip", showlegend=False,
+                                            marker=dict(size=(14 + sent.Skor / 4 + 9).tolist(), color=NAVY)))
+            hov = [f"{r_.DTR} · {r_['Bölge']}<br>Skor {r_.Skor} ({r_.Seviye})<br>Alarmlı sayaç {r_['Alarmlı sayaç']} · trafo açığı %{r_['Trafo açığı %']:.1f}"
+                   for _, r_ in rt.iterrows()]
+            fig.add_trace(go.Scattermap(lat=rt.lat, lon=rt.lon, mode="markers", showlegend=False, text=hov, hoverinfo="text",
+                                        marker=dict(size=(12 + rt.Skor / 4).tolist(), color=rt.Skor.tolist(), cmin=0, cmax=100,
+                                                    colorscale=[[0, "#BFDBFE"], [0.2, "#93C5FD"], [0.4, "#FBBF24"], [0.6, "#F97316"], [1, "#DC2626"]],
+                                                    colorbar=dict(title="Skor", thickness=10, len=0.6))))
+            fig.update_layout(map=dict(style="open-street-map", center=dict(lat=51.50, lon=-0.09), zoom=9.6),
+                              height=520, margin=dict(l=0, r=0, t=0, b=0), template="plotly_white")
+            st.plotly_chart(fig, width="stretch", on_select="rerun", selection_mode="points", key="geo_map", config={"displayModeBar": False})
+            st.caption("Haritadaki bir noktaya tıklayın ya da sağdan trafo seçin; yakın plan görünümünde trafonun 10 hanesi görünür. "
+                       "Harita altlığı internet gerektirir.")
+        else:
+            st.markdown(f"**{r.DTR} kapsama alanı** (daire ≈ {R_M:.0f} m; nokta = hane, renk = risk; **konumlar simüledir**)")
+            clat, clon = circle_ll(DTR_POS[g][0], DTR_POS[g][1])
+            fig = go.Figure()
+            fig.add_trace(go.Scattermap(lat=list(clat), lon=list(clon), mode="lines", fill="toself", hoverinfo="skip", showlegend=False,
+                                        line=dict(color=NAVY, width=2), fillcolor="rgba(37,99,235,0.10)"))
+            cols_ = ["#DC2626" if risk_[j] >= 50 else "#F59E0B" if risk_[j] >= 20 else "#2563EB" for j in mem]
+            hov = [f"{ldf_.Sayaç.values[j]} · {w_['meters'].subscriber_type.values[j]}<br>Risk {risk_[j]} ({status_of(int(risk_[j]), 0.0)[0]})"
+                   f"<br>Konum (simüle) {hp[j][0]:.5f}, {hp[j][1]:.5f}" for j in mem]
+            fig.add_trace(go.Scattermap(lat=[hp[j][0] for j in mem], lon=[hp[j][1] for j in mem], mode="markers", showlegend=False,
+                                        text=hov, hoverinfo="text", marker=dict(size=[16 if risk_[j] >= 50 else 12 for j in mem], color=cols_)))
+            fig.add_trace(go.Scattermap(lat=[DTR_POS[g][0]], lon=[DTR_POS[g][1]], mode="markers+text", showlegend=False, hoverinfo="text",
+                                        text=[r.DTR], textposition="top center", hovertext=f"{r.DTR} trafo merkezi (simüle)",
+                                        marker=dict(size=18, color=NAVY)))
+            if S.house_sel is not None:
+                j = S.house_sel
+                fig.add_trace(go.Scattermap(lat=[hp[j][0]], lon=[hp[j][1]], mode="markers", hoverinfo="skip", showlegend=False,
+                                            marker=dict(size=26, color="rgba(15,23,42,0.35)")))
+            fig.update_layout(map=dict(style="open-street-map", center=dict(lat=DTR_POS[g][0], lon=DTR_POS[g][1]), zoom=16.6),
+                              height=520, margin=dict(l=0, r=0, t=0, b=0), template="plotly_white")
+            st.plotly_chart(fig, width="stretch", on_select="rerun", selection_mode="points", key="geo_map_c", config={"displayModeBar": False})
+            st.caption("Kırmızı = alarm, turuncu = izle, mavi = normal. Gerçek şirkette hane koordinatları abone kayıt sisteminden gelir "
+                       "ve aynı ekran eve nokta atışı sevk sağlar.")
 
     st.markdown("##### Bölge özeti")
     ag = rt.groupby("Bölge").agg(**{"Ortalama skor": ("Skor", "mean"), "Kritik trafo": ("Seviye", lambda s_: int((s_ == "Kritik").sum())),
@@ -666,7 +753,7 @@ with tab_geo:
 - **%10 siber olay.** Replay, nonce, optik port ya da 120 sn üstü saat kayması görülen sayaç sayısı; 3 ve üzeri tam puan.
 
 Seviyeler: 60 ve üzeri Kritik, 40-59 Yüksek, 20-39 İzle, 20 altı Normal. Ağırlıklar ekibin mühendislik tercihidir, ölçülerek belirlenmedi.
-Konumlar simüledir; gerçek bir dağıtım şirketinde trafo koordinatları kendi kayıtlarından gelir.""")
+Trafo ve hane konumları simüledir; gerçek bir dağıtım şirketinde trafo ve abone koordinatları kendi kayıtlarından (CBS, abone sistemi) gelir.""")
 
     st.markdown("##### Sevk edilen iş emirleri")
     if S.dispatch:
