@@ -180,7 +180,7 @@ def get_live():
     dsum = w["dtr"].sum(2) / (1 + w["dtr_loss"][:, None])
     mem = np.stack([daily_r[idx == g].sum(0) for g in range(gen.N_DTR)])
     gap = (dsum - mem) / np.maximum(dsum, 1e-9)
-    return dict(w=w, df=df, daily_r=daily_r, exp=exp, X=X, gap=gap)
+    return dict(w=w, df=df, daily_r=daily_r, exp=exp, X=X, gap=gap, gapkwh=dsum - mem)
 
 
 def explain(res, vec, is_att, daily_r, daily_t, exp, x, w):
@@ -274,19 +274,79 @@ VAC, DIP = sim.natural_behavior_labels(clean)
 S = st.session_state
 S.setdefault("t", NW - 1); S.setdefault("playing", False); S.setdefault("speed", 1.0)
 S.setdefault("ledger", []); S.setdefault("runs", 0); S.setdefault("scn", SC[0][0]); S.setdefault("sel", None)
-S.setdefault("last_rows", ())
+S.setdefault("last_rows", ()); S.setdefault("dispatch", []); S.setdefault("geo_sel", None); S.setdefault("geo_last", ())
 
 # --------------------------------------------------------------------------- başlık
 st.markdown("""<div class="topbar"><div><div class="t">MASS-Kalkan | Siber-Fiziksel Enerji Veri Bütünlüğü Platformu</div>
 <div class="s">Mergen Ekibi · Ege Üniversitesi Siber Güvenlik MYO · Londra Akıllı Sayaç Veri Seti Doğrulaması</div></div>
 <div class="st">Durum: <b>Hazır</b></div></div>""", unsafe_allow_html=True)
 
-tab_live, tab_lab, tab_model, tab_data, tab_for = st.tabs(
-    ["Canlı İzleme & Risk Analizi", "Saldırı Simülasyonu (Red Team)", "Model & ROBUST Kıyaslama", "Veri Seti Sözlüğü",
-     "Adli Bilişim Kayıtları"])
+tab_live, tab_geo, tab_lab, tab_model, tab_data, tab_for = st.tabs(
+    ["Canlı İzleme & Risk Analizi", "Bölgesel Risk Haritası", "Saldırı Simülasyonu (Red Team)", "Model & ROBUST Kıyaslama",
+     "Veri Seti Sözlüğü", "Adli Bilişim Kayıtları"])
 
 
 # =========================================================================== 1) CANLI İZLEME & RİSK ANALİZİ
+
+# --------------------------------------------------------------------------- bölgesel risk (konumlar SİMÜLE)
+REG = [("Bölge A", 51.555, -0.190), ("Bölge B", 51.545, -0.060), ("Bölge C", 51.505, -0.130), ("Bölge D", 51.480, 0.020),
+       ("Bölge E", 51.455, -0.200), ("Bölge F", 51.510, -0.260), ("Bölge G", 51.425, -0.080), ("Bölge H", 51.535, 0.085)]
+_prng = np.random.default_rng(5)
+DTR_POS = [(REG[g // 10][1] + _prng.uniform(-.014, .014), REG[g // 10][2] + _prng.uniform(-.02, .02)) for g in range(gen.N_DTR)]
+LEVELS = [(60, "Kritik", "Acil saha ekibi sevk et"), (40, "Yüksek", "24 saat içinde saha kontrolü"),
+          (20, "İzle", "Uzaktan izlemeye devam"), (0, "Normal", "İşlem gerekmiyor")]
+LEVEL_CLS = {"Kritik": "alarm", "Yüksek": "alarm", "İzle": "watch", "Normal": "ok"}
+
+
+def level_of(score):
+    for th, nm, act in LEVELS:
+        if score >= th:
+            return nm, act
+    return "Normal", LEVELS[-1][2]
+
+
+def region_table(L, t):
+    """Trafo (DTR) bazlı bölgesel risk skoru 0-100.
+    %40 alarmlı sayaç oranı (3 ve üzeri tam puan) + %25 en riskli 3 sayacın ortalama skoru
+    + %25 trafo enerji açığı (%8 ve üzeri tam puan) + %10 siber olay görülen sayaç (3 ve üzeri tam puan)."""
+    w, ldf = L["w"], L["df"]
+    idx = w["meters"].dtr_idx.values
+    net = w["net"]
+    cut = W + t
+    if t >= 0:
+        vis = ldf.ev.values <= t
+        ev = ((net["replay"] + net["nonce"] + net["optical"])[:, W:cut + 1] > 0).any(1) | (net["drift"][:, W:cut + 1] > 120).any(1)
+        gp = np.clip(L["gap"][:, W:cut + 1].mean(1), 0, None)
+        gk = np.clip(L["gapkwh"][:, W:cut + 1], 0, None).sum(1)
+    else:
+        vis, ev, gp, gk = np.zeros(len(ldf), bool), np.zeros(len(ldf), bool), np.zeros(gen.N_DTR), np.zeros(gen.N_DTR)
+    p = np.where(vis, ldf.p_mk.values, 0.0)
+    rows = []
+    for g in range(gen.N_DTR):
+        mem = np.where(idx == g)[0]
+        al = int((p[mem] >= .5).sum())
+        top = float(np.sort(p[mem])[-3:].mean())
+        cy = int(ev[mem].sum())
+        sc = 100 * (0.40 * min(1, al / 3) + 0.25 * top + 0.25 * min(1, gp[g] / 0.08) + 0.10 * min(1, cy / 3))
+        lv, act = level_of(sc)
+        rows.append({"g": g, "DTR": f"DTR-{g + 1:03d}", "Bölge": REG[g // 10][0], "lat": DTR_POS[g][0], "lon": DTR_POS[g][1],
+                     "Alarmlı sayaç": al, "Top3 risk": top, "Trafo açığı %": gp[g] * 100, "Açık kWh": gk[g], "Siber olay (sayaç)": cy,
+                     "Skor": int(round(sc)), "Seviye": lv, "Eylem": act})
+    return pd.DataFrame(rows)
+
+
+def do_dispatch(r):
+    if any(d["Hedef"] == r["DTR"] for d in S.dispatch):
+        st.warning(f"{r['DTR']} için iş emri zaten açık.")
+        return
+    S.dispatch.append({"İş emri": f"IE-{len(S.dispatch) + 1:04d}", "Zaman": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M:%S"),
+                       "Hedef": r["DTR"], "Bölge": r["Bölge"], "Skor": int(r["Skor"]), "Öncelik": r["Seviye"],
+                       "Gerekçe": f"{int(r['Alarmlı sayaç'])} alarmlı sayaç, trafo açığı %{r['Trafo açığı %']:.1f}, "
+                                  f"{int(r['Siber olay (sayaç)'])} sayaçta siber olay",
+                       "Durum": "Sevk edildi"})
+    st.success(f"{r['DTR']} için saha ekibi sevk edildi (iş emri IE-{len(S.dispatch):04d}).")
+
+
 def meter_detail(L, i, t):
     """Seçili sayaç: fiziksel katman (saatlik tüketim), siber katman (log olayları), log tablosu ve karar kutusu."""
     w, ldf, X, gap = L["w"], L["df"], L["X"], L["gap"]
@@ -394,6 +454,10 @@ def meter_detail(L, i, t):
     else:
         txt = "Fiziksel ve siber göstergeler olağan sınırlar içinde -> Karar: Normal."
     st.markdown(f'<div class="decision{" alarm" if alarm else ""}">{txt}</div>', unsafe_allow_html=True)
+    if t >= 0:
+        rrow = region_table(L, t).iloc[int(m.dtr_idx)]
+        if st.button(f"Saha ekibi sevk et ({rrow['DTR']} · {rrow['Seviye']})", key=f"disp_live_{i}", disabled=not alarm):
+            do_dispatch(rrow)
 
 
 with tab_live:
@@ -505,6 +569,112 @@ with tab_live:
             st.rerun()
 
     live_panel()
+
+
+
+# =========================================================================== 1b) BÖLGESEL RİSK HARİTASI
+with tab_geo:
+    L = get_live()
+    t = S.t
+    rt = region_table(L, t)
+    st.caption("Londra verisinde hane veya trafo konumu yoktur; haritadaki yerleşim simüledir (8 bölge, her biri 10 trafo, merkezî Londra çevresinde). "
+               "Risk skorları ise gerçek tüketim verisi ve enjekte edilen saldırılardan hesaplanır. Model aynı sayaçlarla eğitildiği için skorlar eğitim içidir.")
+    k = st.columns(4)
+    nk, ny = int((rt.Seviye == "Kritik").sum()), int((rt.Seviye == "Yüksek").sum())
+    reg_s = rt.groupby("Bölge").Skor.mean().sort_values(ascending=False)
+    k[0].markdown(card("Kritik trafo", f"{nk}", "skor 60 ve üzeri", alert=nk > 0), unsafe_allow_html=True)
+    k[1].markdown(card("Yüksek riskli trafo", f"{ny}", "skor 40-59"), unsafe_allow_html=True)
+    k[2].markdown(card("En riskli bölge", reg_s.index[0] if reg_s.iloc[0] > 0 else "—", f"ortalama skor {reg_s.iloc[0]:.0f}"), unsafe_allow_html=True)
+    k[3].markdown(card("Açık iş emri", f"{len(S.dispatch)}", "sevk edilen saha ekibi"), unsafe_allow_html=True)
+    st.write("")
+
+    mc, dc = st.columns([2, 1.15])
+    with mc:
+        st.markdown("**Trafo bazlı risk haritası** (nokta büyüklüğü ve renk = skor; koyu halka = saha ekibi sevk edildi)")
+        done = set(d["Hedef"] for d in S.dispatch)
+        sent = rt[rt.DTR.isin(done)]
+        fig = go.Figure()
+        if len(sent):
+            fig.add_trace(go.Scattermap(lat=sent.lat, lon=sent.lon, mode="markers", hoverinfo="skip", showlegend=False,
+                                        marker=dict(size=(14 + sent.Skor / 4 + 9).tolist(), color=NAVY)))
+        hov = [f"{r.DTR} · {r['Bölge']}<br>Skor {r.Skor} ({r.Seviye})<br>Alarmlı sayaç {r['Alarmlı sayaç']} · trafo açığı %{r['Trafo açığı %']:.1f}"
+               for _, r in rt.iterrows()]
+        fig.add_trace(go.Scattermap(lat=rt.lat, lon=rt.lon, mode="markers", showlegend=False, text=hov, hoverinfo="text",
+                                    marker=dict(size=(12 + rt.Skor / 4).tolist(), color=rt.Skor.tolist(), cmin=0, cmax=100,
+                                                colorscale=[[0, "#BFDBFE"], [0.2, "#93C5FD"], [0.4, "#FBBF24"], [0.6, "#F97316"], [1, "#DC2626"]],
+                                                colorbar=dict(title="Skor", thickness=10, len=0.6))))
+        fig.update_layout(map=dict(style="open-street-map", center=dict(lat=51.50, lon=-0.09), zoom=9.6),
+                          height=520, margin=dict(l=0, r=0, t=0, b=0), template="plotly_white")
+        evm = st.plotly_chart(fig, width="stretch", on_select="rerun", selection_mode="points", key="geo_map",
+                              config={"displayModeBar": False})
+        pts = tuple(sorted((q.get("curve_number", 0), q.get("point_index", 0)) for q in (evm.selection.points if evm and evm.selection else [])))
+        if pts and pts != S.geo_last:
+            c_, pi_ = pts[0]
+            S.geo_sel = int(pi_) if c_ == (1 if len(sent) else 0) else S.geo_sel
+        S.geo_last = pts
+        st.caption("Haritadaki bir noktaya tıklayın ya da sağdan trafo seçin. Harita altlığı internet gerektirir; bağlantı yoksa noktalar boş zeminde görünür.")
+    with dc:
+        order = rt.sort_values("Skor", ascending=False)
+        opts = order.DTR.tolist()
+        default = rt.DTR[S.geo_sel] if S.geo_sel is not None else opts[0]
+        pick = st.selectbox("Trafo seçin (skora göre sıralı)", opts, index=opts.index(default),
+                            format_func=lambda d: f"{d} · skor {int(rt.Skor[int(d[4:]) - 1])} · {rt.Bölge[int(d[4:]) - 1]}")
+        g = int(pick[4:]) - 1
+        r = rt.iloc[g]
+        c1_, c2_ = st.columns([2, 1.2])
+        c1_.markdown(f'<div class="mtitle">{r.DTR} · {r["Bölge"]}</div><div class="msub">10 sayaç bağlı</div>', unsafe_allow_html=True)
+        c2_.markdown(f'<div class="riskbox"><span class="rs">{r.Skor}</span><span class="chip {LEVEL_CLS[r.Seviye]}">{r.Seviye.upper()}</span></div>',
+                     unsafe_allow_html=True)
+        st.dataframe(pd.DataFrame([
+            ("Alarmlı sayaç oranı (%40)", f"{r['Alarmlı sayaç']} / 10", f"{40 * min(1, r['Alarmlı sayaç'] / 3):.0f}"),
+            ("En riskli 3 sayaç ortalaması (%25)", f"%{r['Top3 risk'] * 100:.0f}", f"{25 * r['Top3 risk']:.0f}"),
+            ("Trafo enerji açığı (%25)", f"%{r['Trafo açığı %']:.1f} · {r['Açık kWh']:.0f} kWh", f"{25 * min(1, r['Trafo açığı %'] / 8):.0f}"),
+            ("Siber olay görülen sayaç (%10)", f"{r['Siber olay (sayaç)']}", f"{10 * min(1, r['Siber olay (sayaç)'] / 3):.0f}"),
+        ], columns=["Bileşen", "Değer", "Puan"]), hide_index=True, width="stretch")
+        st.markdown(f'<div class="decision{" alarm" if r.Skor >= 40 else ""}">Önerilen eylem: {r.Eylem}.</div>', unsafe_allow_html=True)
+        st.write("")
+        if st.button(f"Saha ekibi sevk et ({r.DTR})", type="primary", width="stretch", key="disp_geo", disabled=r.Skor < 20):
+            do_dispatch(r)
+        w_ = L["w"]
+        mem = np.where(w_["meters"].dtr_idx.values == g)[0]
+        ldf_ = L["df"]
+        vis_ = ldf_.ev.values <= t
+        mt_ = pd.DataFrame({"Sayaç": ldf_.Sayaç.values[mem],
+                            "Risk": [int(round(ldf_.p_mk.values[j] * 100)) if vis_[j] and t >= 0 else 0 for j in mem]})
+        mt_["Durum"] = [status_of(v, 0.0)[0] for v in mt_.Risk]
+        st.dataframe(mt_.sort_values("Risk", ascending=False), hide_index=True, width="stretch", height=250)
+
+    st.markdown("##### Bölge özeti")
+    ag = rt.groupby("Bölge").agg(**{"Ortalama skor": ("Skor", "mean"), "Kritik trafo": ("Seviye", lambda s_: int((s_ == "Kritik").sum())),
+                                    "Yüksek trafo": ("Seviye", lambda s_: int((s_ == "Yüksek").sum())),
+                                    "Alarmlı sayaç": ("Alarmlı sayaç", "sum"), "Trafo açığı (kWh)": ("Açık kWh", "sum")}).reset_index()
+    ag = ag.sort_values("Ortalama skor", ascending=False)
+    b1, b2 = st.columns([1, 1.4])
+    with b1:
+        fig = go.Figure(go.Bar(y=ag["Bölge"], x=ag["Ortalama skor"], orientation="h", marker_color=BLUE,
+                               text=[f"{v:.0f}" for v in ag["Ortalama skor"]], textposition="outside"))
+        fig.update_layout(title="Bölge ortalama risk skoru", xaxis=dict(range=[0, 100], gridcolor=GRID), yaxis=dict(autorange="reversed"))
+        pshow(fig, 330)
+    with b2:
+        st.dataframe(ag.round(0), hide_index=True, width="stretch")
+        with st.expander("Bölgesel risk skoru nasıl hesaplanıyor?"):
+            st.markdown("""Skor 0-100 arasıdır ve her trafo (DTR) için, o trafoya bağlı 10 sayaçtan hesaplanır:
+
+- **%40 alarmlı sayaç oranı.** Trafoda MASS-Kalkan alarmı veren sayaç sayısı; 3 ve üzeri tam puan.
+- **%25 en riskli 3 sayacın ortalama skoru.** Tek bir sayaç çok riskliyse bile trafo görünür kalsın diye.
+- **%25 trafo enerji açığı.** Trafodan çıkan enerji ile sayaçların toplamı arasındaki fark; %8 ve üzeri tam puan.
+- **%10 siber olay.** Replay, nonce, optik port ya da 120 sn üstü saat kayması görülen sayaç sayısı; 3 ve üzeri tam puan.
+
+Seviyeler: 60 ve üzeri Kritik, 40-59 Yüksek, 20-39 İzle, 20 altı Normal. Ağırlıklar ekibin mühendislik tercihidir, ölçülerek belirlenmedi.
+Konumlar simüledir; gerçek bir dağıtım şirketinde trafo koordinatları kendi kayıtlarından gelir.""")
+
+    st.markdown("##### Sevk edilen iş emirleri")
+    if S.dispatch:
+        dfd = pd.DataFrame(S.dispatch)
+        st.dataframe(dfd, hide_index=True, width="stretch")
+        st.download_button("İş emirlerini CSV indir", dfd.to_csv(index=False).encode("utf-8-sig"), "is_emirleri.csv", "text/csv")
+    else:
+        st.caption("Henüz sevk yok. Bir trafo seçip Saha ekibi sevk et düğmesine basın.")
 
 
 # =========================================================================== 2) SALDIRI SİMÜLASYONU (RED TEAM)

@@ -212,3 +212,10 @@ Gerçek Londra evlerinin raporu analiz penceresi boyunca %5-%40 aşağı ölçek
 
 Dürüst sınır: %15 ve altındaki küçük ve sabırlı ölçekleme kör noktadır. Model eğitimde yalnızca %25-35 aralığını gördü; test edilen sayaçlar eğitimde normal örnek olduğu için sonuç temkinlidir.
 
+## Bölgesel risk haritası ve saha sevki
+
+Dashboard'da "Bölgesel Risk Haritası" sekmesi, 80 trafoyu 0-100 bölgesel risk skoruyla haritada gösterir ve yüksek riskli trafoya "Saha ekibi sevk et" ile iş emri açar (CSV indirilebilir).
+Skor: %40 alarmlı sayaç oranı, %25 en riskli 3 sayacın ortalaması, %25 trafo enerji açığı, %10 siber olay görülen sayaç. Ağırlıklar mühendislik tercihidir, ölçülmedi.
+
+Dürüst not: Londra verisinde hane veya trafo konumu yoktur; haritadaki yerleşim simüledir (8 bölge x 10 trafo). Gerçek dağıtım şirketinde koordinatlar kendi kayıtlarından gelir.
+
