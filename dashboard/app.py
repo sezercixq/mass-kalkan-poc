@@ -130,7 +130,7 @@ def pshow(fig, height):
     title = fig.layout.title.text
     if title:
         st.markdown(f"**{title}**")
-    fig.update_layout(template="plotly_white", height=height, margin=dict(l=8, r=8, t=30, b=8), title=None,
+    fig.update_layout(template="plotly_white", height=height, margin=dict(l=8, r=8, t=30, b=8), title=dict(text=""),
                       font=dict(family="Inter, Segoe UI, Arial, sans-serif", size=12, color=NAVY),
                       legend=dict(orientation="h", y=1.0, yanchor="bottom", x=0, bgcolor="rgba(0,0,0,0)"))
     st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
