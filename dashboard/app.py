@@ -254,6 +254,22 @@ Sayaç kendi başına doğru söylemeyebilir. Sistem tek başına sayaca değil,
 """
 
 
+@st.dialog("Sade anlatım", width="large")
+def show_explain(md):
+    """Uzun anlatım sayfada yer kaplamasın diye açılır pencerede, sekmelere bölünmüş."""
+    a, rest = md.split("\n**4)", 1)
+    b, c = ("**4)" + rest).split("\n**5)", 1)
+    c5, c6 = ("**5)" + c).split("\n**6)", 1)
+    t1, t2, t3 = st.tabs(["Ne oldu?", "Grafiği okuma", "Terimler ve önemi"])
+    with t1:
+        st.markdown(a.replace("#### Sade anlatım", "").strip())
+    with t2:
+        st.markdown(b.strip())
+    with t3:
+        st.markdown(c5.strip())
+        st.markdown("**6)" + c6)
+
+
 def read_json(p):
     try:
         return json.loads(Path(p).read_text(encoding="utf-8"))
@@ -896,7 +912,14 @@ with tab_lab:
                 st.info("Saldırı tespit edilmedi: karantina ve delil paketi oluşturulmadı.")
     with ex:
         if res:
-            st.markdown(explain(res, vec, is_att, daily_r, daily_t, exp, res["xi"], res["w"]))
+            md_ = explain(res, vec, is_att, daily_r, daily_t, exp, res["xi"], res["w"])
+            st.markdown("#### Kısaca")
+            st.markdown(md_.split("\n**3)")[0].split("**2)", 1)[1].replace("Sistem ne karar verdi?**", "").strip())
+            if st.button("Ayrıntılı anlatımı aç", width="stretch", key="open_expl"):
+                show_explain(md_)
+            elif S.get("expl_run") != S.runs:
+                S.expl_run = S.runs
+                show_explain(md_)
         else:
             st.markdown("#### Sade anlatım\nBir senaryo çalıştırınca burada, sonucun ne anlama geldiği günlük dille anlatılır.")
 
