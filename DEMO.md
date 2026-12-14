@@ -11,7 +11,10 @@ Sunum bilgisayarında internet güvenilir değilse **mutlaka çevrimdışı dene
 | 4 | Bölgesel Risk Haritası | Kritik trafoyu seçin → *Saha ekibi sevk et* | "Alarm doğrudan iş emrine dönüşüyor." |
 | 5 | Model & ROBUST | Tabloyu gösterin | "Sadece tüketim F1 %71 → MASS-Kalkan %97; yanlış alarm %0." |
 | 6 | Adli Bilişim | oturum zincirini doğrulayın, sonra *tahrif et (test)* düğmesiyle ihlali yakalatın | "Delil SHA-256 zinciriyle değiştirilemez." |
+| 7 | Sınırlar & Dürüstlük | Kısaca gösterin | "Neyin gerçek, neyin tasarlanmış olduğunu ve zayıf noktamızı biliyoruz; sonraki adım pilot veri." |
 
 **Dürüst söyleyin (jüri sorarsa):** saldırılar, OSOS logu ve trafo ölçümü sentetiktir; tüketim, hava ve tatil gerçektir. SKTT en zor vektördür (recall %80). Konumlar simüledir.
 
 **Sorun olursa:** sayfayı yenileyin (F5); hâlâ olmazsa `python run_pipeline.py` ve ardından yeniden başlatın. Yedek: `outputs/kanit_grafigi.png` ve `outputs/adli_rapor_VAKA_0001.html`.
+
+**Ek:** Canlı İzleme sekmesindeki *Ölçek ve etki hesaplayıcı* "kaç TL kazandırır?" sorusu için; sonuç ölçüm değil, varsayımlara dayalı tahmindir. Red Team sekmesindeki *Neden bu karar?* grafiği açıklanabilirlik sorusuna cevaptır.
