@@ -373,9 +373,9 @@ st.markdown(f"""<div class="hero"><div class="row"><div>
 </div><div class="pill"><span class="dot"></span>Sistem hazır · Londra veri seti doğrulaması</div></div>
 <div class="hstats">{_cells}</div></div>""", unsafe_allow_html=True)
 
-tab_live, tab_geo, tab_lab, tab_model, tab_data, tab_for = st.tabs(
+tab_live, tab_geo, tab_lab, tab_model, tab_data, tab_for, tab_lim = st.tabs(
     ["Canlı İzleme & Risk Analizi", "Bölgesel Risk Haritası", "Saldırı Simülasyonu (Red Team)", "Model & ROBUST Kıyaslama",
-     "Veri Seti Sözlüğü", "Adli Bilişim Kayıtları"])
+     "Veri Seti Sözlüğü", "Adli Bilişim Kayıtları", "Sınırlar & Dürüstlük"])
 
 
 # =========================================================================== 1) CANLI İZLEME & RİSK ANALİZİ
@@ -1303,5 +1303,33 @@ with tab_for:
     if S.ledger and st.button("Oturum zincirinin son kaydını tahrif et (+25 kWh, test)"):
         S.ledger[-1]["fiziksel_kanit"]["enjekte_edilen_raporlanan_kwh"] += 25
         st.warning("Son kayıt değiştirildi. Bu sekmede oturum zincirini seçip doğrulayın.")
+# =========================================================================== 6) SINIRLAR & DÜRÜSTLÜK
+with tab_lim:
+    st.caption("Bu bir proof-of-concept'tir. Neyin gerçek, neyin tasarlanmış olduğunu ve sonuçların nerede zayıfladığını açıkça gösteriyoruz.")
+    _sk = (_M.get("per_vector_recall", {}) or {}).get("SKTT_3000_EVASION", {})
+    _sk_mk = _sk.get("mass_kalkan") if isinstance(_sk, dict) else None
+    g1, g2 = st.columns(2)
+    with g1:
+        st.markdown("##### Gerçek olanlar")
+        st.markdown("""- **800 hanenin saatlik tüketimi** (Smart Meters in London, açık veri)
+- **Günlük hava durumu** (DarkSky) ve **İngiltere resmî tatilleri**
+- Hanelerin kendi doğal tatil ve tüketim düşüşleri (enjekte edilmedi, veride vardı)""")
+    with g2:
+        st.markdown("##### Bizim tasarladığımız (sentetik) katman")
+        st.markdown("""- **4 saldırı vektörü** (SKTT kaçırma, replay, optik port, tarife kaydırma), 80 sayaca bellekte enjekte edilir
+- **OSOS/MASS haberleşme logları** ve **trafo (DTR) çıkış ölçümü**; 800 sayaç 80 sanal trafoya biz atadık
+- **Harita konumları** simüledir; Londra verisinde koordinat yoktur""")
+    st.markdown("##### Sonuçlar nerede zayıf?")
+    st.markdown(f"""1. **SKTT limit kaçırma en zor vektör:** ağ izi bırakmaz. MASS-Kalkan recall'u {'%' + format(_sk_mk * 100, '.0f') if isinstance(_sk_mk, (int, float)) else '~%80'}; bu kazanç trafoda **saatlik ölçüm** bulunmasına ve ölçüm gürültüsünün sınırlı olmasına bağlıdır. Çok gürültülü ölçümde recall baseline düzeyine (%50) yaklaşır.
+2. **Küçük ve sabırlı hırsızlık kör noktadır:** %15 ve altı ölçeklemede yakalama hızla düşer (Saldırı Simülasyonu sekmesindeki duyarlılık eğrisi).
+3. **Replay, optik port ve tarife vektörlerinin yüksek recall'u**, sentetik log imzasının ayırt edici olmasına dayanır; gerçek OSOS trafiğinde aynı ayrım garanti değildir.
+4. **Tasarım yanlılığı riski:** saldırıları ve tespiti aynı ekip tasarladı. Eşikleri bilen saldırgan senaryosunda model recall'u %11'e kadar düşer; güvenilir seviye sayaç değil **trafo düzeyinde denetimdir** (ROBUST bölümü).
+5. **Londra ≠ Türkiye:** tarife, iklim ve tüketim kültürü farklıdır. Gerçek şebekede henüz doğrulanmadı.
+6. **Panelde canlı izleme eğitim içidir:** başarım rakamları yalnızca DTR-gruplu 5 katlı çapraz doğrulamadan gelir (Model & ROBUST sekmesi).""")
+    st.markdown("##### Sonraki adım")
+    st.info("Dağıtım şirketinden küçük bir trafo grubunun (gerçek sayaç + trafo saatlik ölçümü + OSOS logu) anonim verisiyle pilot doğrulama. "
+            "Bu, tasarım yanlılığını ve ölçüm kalitesi varsayımını doğrudan test eder.")
+
+
 
 st.markdown('<div class="foot">MASS-Kalkan PoC · Gerçek: Londra ev tüketimi, hava, resmî tatil · Sentetik: saldırılar, OSOS logu, trafo ölçümü, konumlar · Yenilikçi Fikirler Kampı 2026</div>', unsafe_allow_html=True)
