@@ -9,6 +9,7 @@ Gerçek: Londra ev tüketimi, hava durumu, resmî tatil.  Sentetik: saldırılar
 """
 import json
 import os
+import re
 import socket
 import sys
 from pathlib import Path
@@ -203,12 +204,19 @@ _ICONS = [("sayaç", "🔌"), ("karantina", "🛡️"), ("klasik", "📉"), ("ya
           ("enerji", "⚡"), ("parasal", "💸"), ("yakalanan", "✅"), ("recall", "✅"), ("precision", "🎯"), ("toplam", "🧮")]
 
 
+_DEC = re.compile(r"(?<![\d.])(\d+)\.(\d{1,2})(?!\d)")
+
+
+def tr_dec(txt):
+    """Ondalık ayracı Türkçe virgüle çevirir (3.0 -> 3,0); binlik noktalı sayılara (4.230) dokunmaz."""
+    return _DEC.sub(r"\1,\2", str(txt))
+
+
 def card(label, value, sub="", alert=False):
     low = label.lower()
-    ic = next((e for k, e in _ICONS if k in low), "")
-    ic_html = f'<div class="ic">{ic}</div>' if ic else ""
-    return (f'<div class="kpi{" alert" if alert else ""}">{ic_html}<div class="lb">{label}</div>'
-            f'<div class="vl">{value}</div><div class="sb">{sub}</div></div>')
+    ic = next((e for k, e in _ICONS if k in low), "📊")
+    return (f'<div class="kpi{" alert" if alert else ""}"><div class="ic">{ic}</div><div class="lb">{label}</div>'
+            f'<div class="vl">{tr_dec(value)}</div><div class="sb">{tr_dec(sub)}</div></div>')
 
 
 def show_html(h, height):

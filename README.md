@@ -9,6 +9,24 @@ Mergen Takımı · Ege Üniversitesi Siber Güvenlik MYO · Aydem & Gediz Perake
 
 ![Kanıt grafiği](outputs/kanit_grafigi.png)
 
+## Canlı panel (7 sekme)
+`streamlit run dashboard/app.py` veya tek komut: `.\run_demo.ps1` / `./run_demo.sh` (internet yoksa `-Offline` / `--offline`).
+
+| Sekme | Ne gösterir |
+|---|---|
+| Canlı İzleme & Risk Analizi | 15 günlük gerçek Londra penceresini gün gün oynatır; karantina, telafi edilen kayıp ve **ölçek/etki hesaplayıcı** |
+| Bölgesel Risk Haritası | 80 trafonun risk skoru, hane düzeyi yakın plan, saha ekibi sevki (konumlar simüle) |
+| Saldırı Simülasyonu (Red Team) | 4 saldırı + 2 kontrol senaryosu; karar, sade anlatım ve **"Neden bu karar?"** kanıt grafiği |
+| Model & ROBUST Kıyaslama | Precision/Recall/F1, vektör bazında yakalama, fizik koruması |
+| Veri Seti Sözlüğü | Hangi sütun gerçek, hangisi sentetik |
+| Adli Bilişim Kayıtları | SHA-256 delil zinciri, doğrulama, tahrifat testi |
+| Sınırlar & Dürüstlük | Neyin gerçek/sentetik olduğu ve sonuçların zayıf noktaları |
+
+![Canlı izleme](docs/once_sonra/sonra_0.png)
+![Model kıyaslama](docs/once_sonra/sonra_3.png)
+
+Sunum akışı: [DEMO.md](DEMO.md). Sunumdan önce hızlı kontrol: `python tests/smoke_test.py` (panel hatasız açılıyor mu, rakamlar README ile tutarlı mı, delil zinciri bütün mü).
+
 ## Mentör eleştirisine cevap
 > *"Prototip ve deneysel kanıt yokluğu: IEEE/açık kaynak akıllı sayaç veri setleri üzerinde dahi FDIA tespit başarımı (precision/recall) gösterilmemiştir."*
 

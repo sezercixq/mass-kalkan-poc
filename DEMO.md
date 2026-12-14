@@ -1,6 +1,6 @@
 # Final demo akışı (≈ 3 dakika)
 
-**Hazırlık (sunumdan önce):** `.\run_demo.ps1` (internet yoksa `.\run_demo.ps1 -Offline`). Tarayıcıda tam ekran açın (F11), sekme başına bir kez tıklayıp ısıtın.
+**Hazırlık (sunumdan önce):** `python tests/smoke_test.py` (30 sn; "HAZIR" yazmalı). `.\run_demo.ps1` (internet yoksa `.\run_demo.ps1 -Offline`). Tarayıcıda tam ekran açın (F11), sekme başına bir kez tıklayıp ısıtın.
 Sunum bilgisayarında internet güvenilir değilse **mutlaka çevrimdışı deneyin**: tüm veri ve model yerelde, yalnızca harita altlığı internet ister (yoksa otomatik düz zemine geçer).
 
 | # | Sekme | Ne yapın | Tek cümlelik mesaj |
