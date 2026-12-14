@@ -222,8 +222,8 @@ button[data-testid="stBaseButton-secondary"] {border-radius:8px;}
 .logos {display:flex; align-items:center; gap:20px; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:10px; padding:10px 18px; margin:0 0 10px 0;}
 .logos .lt {font-size:.72rem; font-weight:700; letter-spacing:.1em; color:#64748B; text-transform:uppercase; white-space:nowrap;}
 .logos .lrow {display:flex; align-items:center; gap:34px; flex:1; justify-content:flex-end; flex-wrap:wrap;}
-.logos .lg {height:46px; display:flex; align-items:center;}
-.logos img {height:46px; width:auto; max-width:180px; object-fit:contain;}
+.logos .lg {height:56px; display:flex; align-items:center;}
+.logos img {height:56px !important; width:auto !important; max-width:200px; object-fit:contain; display:block;}
 @media (max-width:1100px) {.hstats {grid-template-columns:repeat(2,1fr);} .hero .ht {font-size:1.3rem;}}
 </style>
 """, unsafe_allow_html=True)
