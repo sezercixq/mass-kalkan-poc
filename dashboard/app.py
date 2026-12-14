@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
+import plotly.io as pio
 import streamlit as st
 import streamlit.components.v1 as components
 from plotly.subplots import make_subplots
@@ -53,6 +54,18 @@ TR = {"SKTT_3000_EVASION": "SKTT limit kaçırma", "OSOS_PACKET_REPLAY": "Paket 
 DAY_TR = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
 BLUE, NAVY, SLATE, RED, GRID = "#0052CC", "#0F172A", "#64748B", "#DC2626", "#E2E8F0"
 HOL_BAND = "rgba(241, 245, 249, 0.8)"
+
+# --------------------------------------------------------------------------- grafik teması (tek palet: mavi, lacivert, kırmızı vurgu)
+_t = go.layout.Template(pio.templates["plotly_white"])
+_t.layout.update(font=dict(family='"Segoe UI", "Inter", -apple-system, "Helvetica Neue", Arial, sans-serif', size=12.5, color="#0F172A"),
+                 colorway=["#0052CC", "#0B2A5B", "#DC2626", "#38BDF8", "#F59E0B", "#10B981"],
+                 paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+                 hoverlabel=dict(bgcolor="#0F172A", font=dict(color="#FFFFFF", size=12.5), bordercolor="#0F172A"),
+                 xaxis=dict(gridcolor="#E8EEF5", linecolor="#CBD5E1", zeroline=False, ticks="outside", tickcolor="#CBD5E1"),
+                 yaxis=dict(gridcolor="#E8EEF5", linecolor="#CBD5E1", zeroline=False),
+                 bargap=0.28, bargroupgap=0.06)
+pio.templates["massk"] = _t
+pio.templates.default = "massk"
 
 st.set_page_config(page_title="MASS-Kalkan | Enerji Veri Bütünlüğü", layout="wide", initial_sidebar_state="collapsed")
 
@@ -144,13 +157,57 @@ button[data-testid="stBaseButton-secondary"]:hover {border-color:#0052CC; color:
 .stButton button {font-weight:600; transition:box-shadow .15s;}
 .stButton button:hover {box-shadow:0 2px 8px rgba(0,82,204,.18);}
 .foot {text-align:center; color:#94A3B8; font-size:.78rem; padding:22px 0 8px 0; border-top:1px solid #E2E8F0; margin-top:28px;}
+/* ---- görsel cila 2: tipografi, hareket, kart ikonları ---- */
+html, body, [class*="css"], .stApp {font-family:"Segoe UI","Inter",-apple-system,"Helvetica Neue",Arial,sans-serif; -webkit-font-smoothing:antialiased;}
+.block-container {padding-top:1.2rem; padding-bottom:3rem;}
+h5, [data-testid="stMarkdownContainer"] h5 {font-size:1.02rem !important; font-weight:700 !important; color:#0F172A; margin-top:.6rem;
+    padding-left:10px; border-left:3px solid #0052CC; line-height:1.25;}
+h4, [data-testid="stMarkdownContainer"] h4 {font-size:1.2rem !important; font-weight:700 !important;}
+@keyframes fadeUp {from {opacity:0; transform:translateY(8px);} to {opacity:1; transform:none;}}
+[role="tabpanel"] {animation:fadeUp .35s ease-out;}
+.hero {animation:fadeUp .6s ease-out;}
+.hero .ht {font-size:2rem; letter-spacing:-.02em;}
+.hero:before {content:""; position:absolute; inset:0; opacity:.35;
+    background-image:linear-gradient(rgba(255,255,255,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.06) 1px, transparent 1px);
+    background-size:34px 34px; mask-image:linear-gradient(120deg, transparent 30%, #000 100%); -webkit-mask-image:linear-gradient(120deg, transparent 30%, #000 100%);}
+.hstat {backdrop-filter:blur(4px); transition:transform .2s, background .2s;}
+.hstat:hover {transform:translateY(-2px); background:rgba(255,255,255,.15);}
+.hstat .v {font-size:1.7rem;}
+.kpi {position:relative; border-radius:10px; padding:14px 18px;
+      background:linear-gradient(180deg,#FFFFFF 0%,#FAFCFF 100%);}
+.kpi .ic {position:absolute; right:14px; top:12px; width:34px; height:34px; border-radius:9px; background:#EFF6FF;
+          display:flex; align-items:center; justify-content:center; font-size:1.05rem;}
+.kpi.alert .ic {background:#FEF2F2;}
+.kpi .vl {font-size:1.9rem; letter-spacing:-.02em;}
+.kpi .lb {letter-spacing:.07em;}
+.chip {border-radius:999px; padding:3px 12px;}
+.sctag {display:inline-block; padding:2px 8px; border-radius:999px; background:#EFF6FF;}
+.sctag.att {background:#FEF2F2;}
+[data-testid="stExpander"] {border:1px solid #E2E8F0 !important; border-radius:10px !important; background:#FFFFFF; box-shadow:0 1px 2px rgba(15,23,42,.04);}
+[data-testid="stExpander"] summary {font-weight:600; color:#0F172A;}
+[data-testid="stVerticalBlockBorderWrapper"] {border-radius:10px;}
+[data-testid="stAlert"] {border-radius:10px;}
+button[data-testid="stBaseButton-primary"] {background:linear-gradient(135deg,#0052CC,#0A3D91); border:none; box-shadow:0 2px 6px rgba(0,82,204,.25); border-radius:8px;}
+button[data-testid="stBaseButton-primary"]:hover {background:linear-gradient(135deg,#0A3D91,#0B2A5B); box-shadow:0 4px 12px rgba(0,82,204,.35);}
+button[data-testid="stBaseButton-secondary"] {border-radius:8px;}
+::selection {background:#BFDBFE;}
+::-webkit-scrollbar {width:10px; height:10px;} ::-webkit-scrollbar-thumb {background:#CBD5E1; border-radius:8px;}
+.stCaption, [data-testid="stCaptionContainer"] {color:#64748B;}
 @media (max-width:1100px) {.hstats {grid-template-columns:repeat(2,1fr);} .hero .ht {font-size:1.3rem;}}
 </style>
 """, unsafe_allow_html=True)
 
 
+_ICONS = [("sayaç", "🔌"), ("karantina", "🛡️"), ("klasik", "📉"), ("yanlış", "🎯"), ("kayıp", "💰"), ("kaçan", "⚠️"), ("kritik", "🚨"),
+          ("riskli", "🔥"), ("bölge", "📍"), ("iş emri", "🧰"), ("f1", "📊"), ("karar", "🧠"), ("gerçek", "🔎"), ("vektör", "🧭"),
+          ("enerji", "⚡"), ("parasal", "💸"), ("yakalanan", "✅"), ("recall", "✅"), ("precision", "🎯"), ("toplam", "🧮")]
+
+
 def card(label, value, sub="", alert=False):
-    return (f'<div class="kpi{" alert" if alert else ""}"><div class="lb">{label}</div>'
+    low = label.lower()
+    ic = next((e for k, e in _ICONS if k in low), "")
+    ic_html = f'<div class="ic">{ic}</div>' if ic else ""
+    return (f'<div class="kpi{" alert" if alert else ""}">{ic_html}<div class="lb">{label}</div>'
             f'<div class="vl">{value}</div><div class="sb">{sub}</div></div>')
 
 
@@ -166,7 +223,7 @@ def pshow(fig, height):
     title = fig.layout.title.text
     if title:
         st.markdown(f"**{title}**")
-    fig.update_layout(template="plotly_white", height=height, margin=dict(l=8, r=8, t=30, b=8), title=dict(text=""),
+    fig.update_layout(template="massk", height=height, margin=dict(l=8, r=8, t=30, b=8), title=dict(text=""),
                       font=dict(family="Inter, Segoe UI, Arial, sans-serif", size=12, color=NAVY),
                       legend=dict(orientation="h", y=1.0, yanchor="bottom", x=0, bgcolor="rgba(0,0,0,0)"))
     st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
@@ -374,8 +431,8 @@ st.markdown(f"""<div class="hero"><div class="row"><div>
 <div class="hstats">{_cells}</div></div>""", unsafe_allow_html=True)
 
 tab_live, tab_geo, tab_lab, tab_model, tab_data, tab_for, tab_lim = st.tabs(
-    ["Canlı İzleme & Risk Analizi", "Bölgesel Risk Haritası", "Saldırı Simülasyonu (Red Team)", "Model & ROBUST Kıyaslama",
-     "Veri Seti Sözlüğü", "Adli Bilişim Kayıtları", "Sınırlar & Dürüstlük"])
+    ["📡  Canlı İzleme & Risk Analizi", "🗺️  Bölgesel Risk Haritası", "⚔️  Saldırı Simülasyonu (Red Team)", "🧪  Model & ROBUST Kıyaslama",
+     "📚  Veri Seti Sözlüğü", "🔐  Adli Bilişim Kayıtları", "⚖️  Sınırlar & Dürüstlük"])
 
 
 # =========================================================================== 1) CANLI İZLEME & RİSK ANALİZİ
@@ -817,7 +874,7 @@ with tab_geo:
                                                     colorscale=[[0, "#BFDBFE"], [0.2, "#93C5FD"], [0.4, "#FBBF24"], [0.6, "#F97316"], [1, "#DC2626"]],
                                                     colorbar=dict(title="Skor", thickness=10, len=0.6))))
             fig.update_layout(map=dict(style=map_style(), center=dict(lat=51.50, lon=-0.09), zoom=9.6),
-                              height=520, margin=dict(l=0, r=0, t=0, b=0), template="plotly_white")
+                              height=520, margin=dict(l=0, r=0, t=0, b=0), template="massk")
             st.plotly_chart(fig, width="stretch", on_select="rerun", selection_mode="points", key="geo_map", config={"displayModeBar": False})
             st.caption("Haritadaki bir noktaya tıklayın ya da sağdan trafo seçin; yakın plan görünümünde trafonun 10 hanesi görünür. "
                        "Sokak altlığı internet gerektirir; internet yoksa otomatik düz zemine geçer." if map_style() == "open-street-map" else MAP_NOTE)
@@ -840,7 +897,7 @@ with tab_geo:
                 fig.add_trace(go.Scattermap(lat=[hp[j][0]], lon=[hp[j][1]], mode="markers", hoverinfo="skip", showlegend=False,
                                             marker=dict(size=26, color="rgba(15,23,42,0.35)")))
             fig.update_layout(map=dict(style=map_style(), center=dict(lat=DTR_POS[g][0], lon=DTR_POS[g][1]), zoom=16.6),
-                              height=520, margin=dict(l=0, r=0, t=0, b=0), template="plotly_white")
+                              height=520, margin=dict(l=0, r=0, t=0, b=0), template="massk")
             st.plotly_chart(fig, width="stretch", on_select="rerun", selection_mode="points", key="geo_map_c", config={"displayModeBar": False})
             st.caption("Kırmızı = alarm, turuncu = izle, mavi = normal. Gerçek şirkette hane koordinatları abone kayıt sisteminden gelir "
                        "ve aynı ekran eve nokta atışı sevk sağlar.")
