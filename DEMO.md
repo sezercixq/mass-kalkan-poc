@@ -1,5 +1,7 @@
 # Final demo akışı (≈ 3 dakika)
 
+**Kısayol:** panelin sağ üstündeki **🎤 Demo modu** düğmesi büyük yazı ve adım adım rehber açar (6 adım, İleri/Geri). Red Team sekmesinde **⚡ Canlı saldırı başlat** tek tıkla saldırı enjekte eder, sistem yakalar, delil zincire mühürlenir. Slayt iskeleti ve 10 jüri sorusu: [docs/SUNUM.md](docs/SUNUM.md).
+
 **Hazırlık (sunumdan önce):** `python tests/smoke_test.py` (30 sn; "HAZIR" yazmalı). `.\run_demo.ps1` (internet yoksa `.\run_demo.ps1 -Offline`). Tarayıcıda tam ekran açın (F11), sekme başına bir kez tıklayıp ısıtın.
 Sunum bilgisayarında internet güvenilir değilse **mutlaka çevrimdışı deneyin**: tüm veri ve model yerelde, yalnızca harita altlığı internet ister (yoksa otomatik düz zemine geçer).
 

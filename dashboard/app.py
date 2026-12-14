@@ -12,6 +12,7 @@ import os
 import re
 import socket
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -194,6 +195,19 @@ button[data-testid="stBaseButton-secondary"] {border-radius:8px;}
 ::selection {background:#BFDBFE;}
 ::-webkit-scrollbar {width:10px; height:10px;} ::-webkit-scrollbar-thumb {background:#CBD5E1; border-radius:8px;}
 .stCaption, [data-testid="stCaptionContainer"] {color:#64748B;}
+.hero .row {align-items:center;}
+.hero .logo {flex:0 0 auto; margin-right:18px; filter:drop-shadow(0 4px 10px rgba(0,0,0,.35));}
+.hero .slogan {font-size:1.02rem; font-weight:600; color:#7DD3FC; margin-top:6px; letter-spacing:.01em;}
+.pcs {display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:0 0 12px 0;}
+.pc {background:#FFFFFF; border:1px solid #E2E8F0; border-radius:10px; padding:12px 16px; box-shadow:0 1px 2px rgba(15,23,42,.05); border-left:3px solid #0052CC;}
+.pc:nth-child(1) {border-left-color:#DC2626;}
+.pc .pt {font-size:.72rem; font-weight:700; letter-spacing:.12em; color:#64748B;}
+.pc .pd {font-size:.88rem; color:#0F172A; margin-top:3px; line-height:1.45;}
+.story {background:linear-gradient(120deg,#EFF6FF,#FFFFFF); border:1px solid #BFDBFE; border-left:4px solid #0052CC; border-radius:10px; padding:12px 18px; margin-bottom:8px;}
+.story .sn {font-size:.72rem; font-weight:700; letter-spacing:.12em; color:#0052CC;}
+.story .st1 {font-size:1.3rem; font-weight:700; color:#0F172A; margin-top:2px;}
+.story .st2 {font-size:.98rem; color:#334155; margin-top:2px;}
+@media (max-width:1100px) {.pcs {grid-template-columns:1fr;}}
 @media (max-width:1100px) {.hstats {grid-template-columns:repeat(2,1fr);} .hero .ht {font-size:1.3rem;}}
 </style>
 """, unsafe_allow_html=True)
@@ -431,12 +445,51 @@ _stats = [(_pct(_bl.get("f1")) + " → " + _pct(_mk.get("f1")), "F1: yalnız tü
           ("800<small>sayaç</small>", "Gerçek Londra hanesi · 80 trafo"),
           ("4<small>saldırı</small>", "FDIA vektörü · SHA-256 delil zinciri")]
 _cells = "".join(f'<div class="hstat"><div class="v">{v}</div><div class="l">{l}</div></div>' for v, l in _stats)
-st.markdown(f"""<div class="hero"><div class="row"><div>
+st.markdown(f"""<div class="hero"><div class="row"><div class="logo"><svg viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg" aria-label="MASS-Kalkan logo"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#60A5FA"/><stop offset="1" stop-color="#0052CC"/></linearGradient></defs><path d="M32 4 56 13v18c0 15-10 25-24 29C18 56 8 46 8 31V13z" fill="url(#lg)" stroke="#BFDBFE" stroke-width="2"/><path d="M35 14 21 35h9l-3 15 16-23h-10z" fill="#FFFFFF"/></svg></div><div style="flex:1">
 <div class="brand">Mergen Ekibi · Ege Üniversitesi Siber Güvenlik MYO</div>
 <div class="ht">MASS-Kalkan | Siber-Fiziksel Enerji Veri Bütünlüğü Platformu</div>
+<div class="slogan">Sayaca değil, fiziğe güven.</div>
 <div class="hs">Akıllı sayaç verisine sahte veri enjeksiyonunu (FDIA) tüketim, ağ logu ve trafo enerji dengesiyle birlikte yakalar; delili değiştirilemez zincire yazar.</div>
 </div><div class="pill"><span class="dot"></span>Sistem hazır · Londra veri seti doğrulaması</div></div>
 <div class="hstats">{_cells}</div></div>""", unsafe_allow_html=True)
+
+# --------------------------------------------------------------------------- problem · çözüm · kanıt şeridi ve DEMO MODU
+st.markdown("""<div class="pcs">
+<div class="pc"><div class="pt">PROBLEM</div><div class="pd">Akıllı sayaç raporu sahtelenebilir: tüketim düşürülür, paketler tekrar oynatılır, limit (SKTT 3.000 kWh) aşılmaz görünür. Sayaca tek başına güvenmek yetmez.</div></div>
+<div class="pc"><div class="pt">ÇÖZÜM</div><div class="pd">Üç bağımsız kaynağı birlikte okuruz: sayacın tüketimi, OSOS ağ logu ve trafo enerji dengesi. Karar delille birlikte SHA-256 zincirine yazılır.</div></div>
+<div class="pc"><div class="pt">KANIT</div><div class="pd">800 gerçek Londra hanesinde F1 %71,9 → %97,4, yanlış alarm %0. Saldırılar ve loglar sentetiktir; zayıf noktalarımız açıkça belirtilmiştir.</div></div>
+</div>""", unsafe_allow_html=True)
+
+STORY = [
+    ("📡 Canlı İzleme & Risk Analizi", "Sorun ve ilk izlenim", "800 gerçek ev, 15 gün. **Başlat**'a basın: sistem alarmı gün gün veriyor, karantinaya alınan kayıp kartlarda birikiyor. Sayacı seçince mavi (bildirilen) ile yeşil (gerçek) çizgi ayrışıyor."),
+    ("🗺️ Bölgesel Risk Haritası", "Alarmdan sahaya", "80 trafo risk skoruyla haritada. Kritik bir trafoyu seçin, **Saha ekibi sevk et**'e basın: alarm iş emrine dönüşüyor. (Konumlar simüle.)"),
+    ("⚔️ Saldırı Simülasyonu (Red Team)", "Canlı saldırı anı", "**⚡ Canlı saldırı başlat**'a basın. Saldırı enjekte edilir, sistem yakalar, delil zincire mühürlenir. Sağdaki grafik kararın hangi kanıta dayandığını gösterir."),
+    ("🧪 Model & ROBUST Kıyaslama", "Sayılarla kanıt", "Sadece tüketime bakan model F1 %71,9, MASS-Kalkan %97,4. Sayılar DTR-gruplu 5 katlı çapraz doğrulamadan gelir."),
+    ("🔐 Adli Bilişim Kayıtları", "Değiştirilemez delil", "**SHA-256 zincirini doğrula**, sonra **tahrifat testi** ile tek bir kWh değişikliğinin yakalandığını gösterin."),
+    ("⚖️ Sınırlar & Dürüstlük", "Dürüst kapanış", "Neyin gerçek, neyin sentetik olduğunu ve zayıf noktamızı (SKTT, küçük ölçekleme) söyleyin. Sonraki adım: dağıtım şirketi verisiyle pilot."),
+]
+S0 = st.session_state
+S0.setdefault("story", 0)
+dm_c1, dm_c2 = st.columns([5, 1.3])
+with dm_c2:
+    DEMO = st.toggle("🎤 Demo modu", key="demo_mode", help="Büyük yazı ve adım adım sunum rehberi")
+if DEMO:
+    st.markdown("<style>.hstats,.hs,.pcs,.pill{display:none !important}.hero{padding:14px 24px}.hero .ht{font-size:1.55rem}"
+                ".kpi .vl{font-size:2.3rem !important}.kpi .sb,.kpi .lb{font-size:.92rem !important}"
+                "[data-testid='stMarkdownContainer'] p, [data-testid='stMarkdownContainer'] li{font-size:1.05rem}</style>", unsafe_allow_html=True)
+    _i = min(max(S0.story, 0), len(STORY) - 1)
+    _tab, _ttl, _txt = STORY[_i]
+    with dm_c1:
+        st.markdown(f'<div class="story"><div class="sn">SUNUM ADIMI {_i + 1} / {len(STORY)}</div>'
+                    f'<div class="st1">{_ttl}</div><div class="st2">Şimdi <b>{_tab}</b> sekmesine geçin.</div></div>', unsafe_allow_html=True)
+        st.markdown(_txt)
+        b1, b2, _ = st.columns([1.2, 1.2, 3])
+        if b1.button("◀ Geri", disabled=_i == 0, key="story_prev"):
+            S0.story = _i - 1
+            st.rerun()
+        if b2.button("İleri ▶", disabled=_i == len(STORY) - 1, key="story_next", type="primary"):
+            S0.story = _i + 1
+            st.rerun()
 
 tab_live, tab_geo, tab_lab, tab_model, tab_data, tab_for, tab_lim = st.tabs(
     ["📡  Canlı İzleme & Risk Analizi", "🗺️  Bölgesel Risk Haritası", "⚔️  Saldırı Simülasyonu (Red Team)", "🧪  Model & ROBUST Kıyaslama",
@@ -951,6 +1004,17 @@ def pick_scn(k):
 with tab_lab:
     st.caption("Bir senaryo kartı seçin, hedef sayacı belirleyin ve uygulayın. Saldırı bellekteki kopyaya enjekte edilir, gerçek sistemle bağlantı yoktur. "
                "Kontrol senaryoları sistemin masum durumlarda alarm üretmediğini gösterir.")
+    _ATT = [k for k, t, _, _ in SC if t == "Saldırı"]
+
+    def live_attack():
+        S.live_n = S.get("live_n", 0) + 1
+        S.scn = _ATT[(S.live_n - 1) % len(_ATT)]          # her tıkta sıradaki saldırı türü
+        S.live_go = True
+
+    st.button("⚡ Canlı saldırı başlat (tek tık)", type="primary", width="stretch", key="live_btn", on_click=live_attack,
+              help="Sırayla 4 saldırı türünden birini rastgele bir sayaca enjekte eder; sistem analiz eder, saldırı tespit edilirse delil zincire mühürlenir.")
+    live_box = st.container()                 # canlı saldırı adımları, düğmenin hemen altında görünür
+    res_box = st.container()                  # sonuç, senaryo kartlarının üstünde: tek tıkta ekranda kalır
     cols = st.columns(3)
     for n, (k_, tur, baslik, acik) in enumerate(SC):
         with cols[n % 3]:
@@ -974,9 +1038,21 @@ with tab_lab:
     with tc2:
         st.write("")
         go_btn = st.button("Senaryoyu Uygula ve Analiz Et", type="primary", width="stretch")
-    st.markdown(f"Seçili senaryo: **{SCN[key]}**")
+    st.markdown(f"Seçili senaryo: **{SCN[key]}** · sonuç yukarıda, canlı saldırı düğmesinin altında")
 
     _auto = S.get("result") is None
+    _live = bool(S.get("live_go"))
+    S.live_go = False
+    go_btn = go_btn or _live
+    if _live:
+        with live_box, st.status("Canlı saldırı simülasyonu çalışıyor", expanded=True) as _stt:
+            for _m in [f"1/4 Saldırı enjekte ediliyor: {SCN[key]} (bellekteki kopya, gerçek sisteme dokunulmaz)",
+                       "2/4 Tüketim, OSOS ağ logu ve trafo enerji dengesi çıkarılıyor",
+                       "3/4 Klasik model ve MASS-Kalkan karar veriyor",
+                       "4/4 Tespit edilirse delil SHA-256 zincirine mühürlenir"]:
+                st.write(_m)
+                time.sleep(0.45)
+            _stt.update(label="Analiz tamamlandı, sonuç hemen aşağıda", state="complete", expanded=False)
     if go_btn or _auto:   # ilk açılışta ilk senaryo otomatik çalışır; sekme boş görünmesin
         S.runs += 1
         if _auto and not go_btn:
@@ -995,6 +1071,7 @@ with tab_lab:
         S.result = dict(key=key, i=i, w=w, xi=xi.iloc[0],
                         p_h=float(models["hybrid"].predict_proba(xi[eng.HYBRID_FEATURES])[0, 1]),
                         p_b=float(models["baseline"].predict_proba(xi[eng.CONS_FEATURES])[0, 1]))
+    res_box.__enter__()
     res = S.get("result")
     rc, ex = st.columns([3, 2])
     with rc:
@@ -1089,6 +1166,7 @@ with tab_lab:
         else:
             st.markdown("#### Sade anlatım\nBir senaryo çalıştırınca burada, sonucun ne anlama geldiği günlük dille anlatılır.")
 
+    res_box.__exit__(None, None, None)
     st.markdown("##### Senaryo Göstergeleri ve Karar Referans Tablosu")
     ref = pd.DataFrame([
         ("SKTT 3.000 kWh limit kaçırma", "Sayaç raporu %25-35 düşük; trafo çıkışı düşmez (enerji açığı)", "Log temiz kalabilir (sessiz saldırı)",
