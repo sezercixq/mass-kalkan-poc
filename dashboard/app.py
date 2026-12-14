@@ -7,6 +7,7 @@ Sekmeler: Canlı İzleme & Risk Analizi · Saldırı Simülasyonu (Red Team) · 
 Kenar çubuğu yoktur: her kontrol, ait olduğu sekmenin içindedir.
 Gerçek: Londra ev tüketimi, hava durumu, resmî tatil.  Sentetik: saldırılar, OSOS logu, trafo ölçümü.
 """
+import base64
 import json
 import os
 import re
@@ -218,6 +219,11 @@ button[data-testid="stBaseButton-secondary"] {border-radius:8px;}
 .cmp .thr {position:absolute; left:50%; top:-4px; width:2px; height:20px; background:#DC2626; border-radius:2px;}
 .cmp b {width:62px; text-align:right; font-variant-numeric:tabular-nums;}
 .cmp .cn {font-size:.78rem; color:#64748B; margin-top:4px;}
+.logos {display:flex; align-items:center; gap:20px; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:10px; padding:10px 18px; margin:0 0 10px 0;}
+.logos .lt {font-size:.72rem; font-weight:700; letter-spacing:.1em; color:#64748B; text-transform:uppercase; white-space:nowrap;}
+.logos .lrow {display:flex; align-items:center; gap:34px; flex:1; justify-content:flex-end; flex-wrap:wrap;}
+.logos .lg {height:46px; display:flex; align-items:center;}
+.logos img {height:46px; width:auto; max-width:180px; object-fit:contain;}
 @media (max-width:1100px) {.hstats {grid-template-columns:repeat(2,1fr);} .hero .ht {font-size:1.3rem;}}
 </style>
 """, unsafe_allow_html=True)
@@ -283,6 +289,25 @@ def map_style():
 
 MAP_NOTE = ("Çevrimdışı mod: sokak haritası yüklenemedi, noktalar ve kapsama alanları düz zeminde gösteriliyor."
             " İnternet varken harita altlığı otomatik gelir.")
+
+
+# --------------------------------------------------------------------------- kurum logoları (assets/logos; dosya yoksa şerit hiç görünmez)
+LOGO_DIR = ROOT / "assets" / "logos"
+LOGOS = [("ege", "Ege Üniversitesi"), ("aydem", "Aydem Perakendecilik"), ("gediz", "Gediz Perakendecilik")]
+_MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".svg": "image/svg+xml", ".webp": "image/webp"}
+
+
+@st.cache_resource
+def logo_strip_html():
+    items = []
+    for stem, name in LOGOS:
+        f = next((q for ext in _MIME for q in [LOGO_DIR / f"{stem}{ext}"] if q.exists()), None)
+        if f:
+            b64 = base64.b64encode(f.read_bytes()).decode()
+            items.append(f'<div class="lg"><img src="data:{_MIME[f.suffix.lower()]};base64,{b64}" alt="{name}" title="{name}"></div>')
+    if not items:
+        return ""
+    return ('<div class="logos"><div class="lt">Proje paydaşları</div><div class="lrow">' + "".join(items) + '</div></div>')
 
 
 # --------------------------------------------------------------------------- önbellek
@@ -479,13 +504,16 @@ STORY = [
     ("🔐 Adli Bilişim Kayıtları", "Değiştirilemez delil", "**SHA-256 zincirini doğrula**, sonra **tahrifat testi** ile tek bir kWh değişikliğinin yakalandığını gösterin."),
     ("⚖️ Sınırlar & Dürüstlük", "Dürüst kapanış", "Neyin gerçek, neyin sentetik olduğunu ve zayıf noktamızı (SKTT, küçük ölçekleme) söyleyin. Sonraki adım: dağıtım şirketi verisiyle pilot."),
 ]
+_lg = logo_strip_html()
+if _lg:
+    st.markdown(_lg, unsafe_allow_html=True)
 S0 = st.session_state
 S0.setdefault("story", 0)
 dm_c1, dm_c2 = st.columns([5, 1.3])
 with dm_c2:
     DEMO = st.toggle("🎤 Demo modu", key="demo_mode", help="Büyük yazı ve adım adım sunum rehberi")
 if DEMO:
-    st.markdown("<style>.hstats,.hs,.pcs,.pill{display:none !important}.hero{padding:14px 24px}.hero .ht{font-size:1.55rem}"
+    st.markdown("<style>.hstats,.hs,.pcs,.pill,.logos{display:none !important}.hero{padding:14px 24px}.hero .ht{font-size:1.55rem}"
                 ".kpi .vl{font-size:2.3rem !important}.kpi .sb,.kpi .lb{font-size:.92rem !important}"
                 "[data-testid='stMarkdownContainer'] p, [data-testid='stMarkdownContainer'] li{font-size:1.05rem}</style>", unsafe_allow_html=True)
     _i = min(max(S0.story, 0), len(STORY) - 1)
