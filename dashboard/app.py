@@ -193,6 +193,7 @@ h4, [data-testid="stMarkdownContainer"] h4 {font-size:1.2rem !important; font-we
 button[data-testid="stBaseButton-primary"] {background:linear-gradient(135deg,#0052CC,#0A3D91); border:none; box-shadow:0 2px 6px rgba(0,82,204,.25); border-radius:8px;}
 button[data-testid="stBaseButton-primary"]:hover {background:linear-gradient(135deg,#0A3D91,#0B2A5B); box-shadow:0 4px 12px rgba(0,82,204,.35);}
 button[data-testid="stBaseButton-secondary"] {border-radius:8px;}
+button[disabled], button[data-testid="stBaseButton-primary"][disabled] {background:#E2E8F0 !important; color:#64748B !important; box-shadow:none !important; border:1px solid #CBD5E1 !important; cursor:not-allowed;}
 ::selection {background:#BFDBFE;}
 ::-webkit-scrollbar {width:10px; height:10px;} ::-webkit-scrollbar-thumb {background:#CBD5E1; border-radius:8px;}
 .stCaption, [data-testid="stCaptionContainer"] {color:#64748B;}
@@ -224,6 +225,9 @@ button[data-testid="stBaseButton-secondary"] {border-radius:8px;}
 .logos .lrow {display:flex; align-items:center; gap:34px; flex:1; justify-content:flex-end; flex-wrap:wrap;}
 .logos .lg {height:56px; display:flex; align-items:center;}
 .logos img {height:56px !important; width:auto !important; max-width:200px; object-fit:contain; display:block;}
+@keyframes popIn {from {opacity:0; transform:translateY(14px) scale(.97);} to {opacity:1; transform:none;}}
+[data-testid="stDialog"] [role="dialog"] {animation:popIn .3s cubic-bezier(.2,.8,.2,1); border-radius:14px; box-shadow:0 24px 60px rgba(15,23,42,.35);}
+[data-testid="stDialog"] {backdrop-filter:blur(2px);}
 @media (max-width:1100px) {.hstats {grid-template-columns:repeat(2,1fr);} .hero .ht {font-size:1.3rem;}}
 </style>
 """, unsafe_allow_html=True)
@@ -255,6 +259,16 @@ def show_html(h, height):
         st.iframe(h, height=height)
     else:
         components.html(h, height=height, scrolling=True)
+
+
+_AYLAR = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"]
+
+
+def tr_date_axis(fig, dates, every=7, **kw):
+    """Tarih ekseninde Türkçe ay kısaltmaları (15 Ara gibi)."""
+    d = pd.to_datetime(pd.Series(list(dates))).dt.normalize().drop_duplicates().reset_index(drop=True)
+    sel = d.iloc[::every]
+    fig.update_xaxes(tickmode="array", tickvals=list(sel), ticktext=[f"{x.day} {_AYLAR[x.month - 1]}" for x in sel], **kw)
 
 
 def pshow(fig, height):
@@ -625,6 +639,111 @@ def do_dispatch_house(mid, region, lat, lon, score, label, why):
     st.success(f"{mid} haneye saha ekibi sevk edildi (iş emri IE-{len(S.dispatch):04d}).")
 
 
+def _flatten_day_hours(a):
+    return a.sum(axis=1)
+
+
+def _case_story(label, rep_s, tru_s):
+    gap = tru_s - rep_s
+    return {
+        "SKTT_3000_EVASION": f"Sayacın merkeze bildirdiği tüketim **sistematik olarak %25-35 küçültülmüş** görünüyor. Bu pencerede evin gerçekte harcadığı **{tru_s:.0f} kWh**, merkeze görünen **{rep_s:.0f} kWh** (**{gap:.0f} kWh** eksik). Olası amaç: yıllık 3.000 kWh sınırının altında kalmak.",
+        "OSOS_PACKET_REPLAY": f"Sayacın **eski ve düşük tüketimli kayıtları tekrar tekrar** merkeze gönderilmiş gibi görünüyor (paket tekrarı). Gerçek tüketim **{tru_s:.0f} kWh**, bildirilen **{rep_s:.0f} kWh**.",
+        "OPTICAL_PORT_TAMPER": f"Sayacın **optik/RS-485 portuna yetkisiz erişim** denemesi var ve bildirilen tüketim neredeyse **sıfıra** çekilmiş. Gerçek **{tru_s:.0f} kWh**, bildirilen **{rep_s:.0f} kWh**.",
+        "TARIFF_TIME_SHIFT": f"Sayacın **saati kaydırılmış**: pahalı akşam saatlerindeki tüketim, ucuz gece saatlerinde kaydedilmiş gibi. **Toplam kWh neredeyse aynı** ({rep_s:.0f} ve {tru_s:.0f}) olduğu için günlük toplam grafiği bunu göstermez; fark saat dağılımındadır.",
+        "CYBER_ONLY": "Tüketim normal; yalnızca tek seferlik log olayları (port/nonce hatası) var. **Saldırı değil**, izleme uyarısıdır.",
+        "BENIGN_VACATION": "Tüketim düşüşü **gerçek bir tatil/evde olmama** durumundan geliyor ve log temiz. Saldırı değil.",
+        "NATURAL_DIP": "Tüketim düşüşü evin **kendi doğal dalgalanmasından**; log temiz. Saldırı değil.",
+        "NORMAL": "Bu sayaçta belirgin bir sorun görünmüyor: tüketim kendi normal seyrinde, log temiz.",
+    }.get(label, "Bu sayaç için simülasyonda bir saldırı etiketi yok.")
+
+
+def _evidence_lines(x):
+    out = []
+    if x.get("replay_cnt", 0) > 0: out.append(f"Paket tekrarı (replay) görülen gün: **{int(x['replay_cnt'])}**")
+    if x.get("nonce_cnt", 0) > 0: out.append(f"Hatalı tek kullanımlık kod (nonce): **{int(x['nonce_cnt'])}** kez")
+    if x.get("optical_fail_cnt", 0) > 0: out.append(f"Optik port yetki hatası: **{int(x['optical_fail_cnt'])}** kez")
+    if x.get("max_clock_drift", 0) > 120: out.append(f"Saat kayması: en fazla **{x['max_clock_drift']:.0f} sn** (120 sn üstü şüpheli)")
+    if x.get("dtr_gap_z", 0) > 3: out.append(f"Bağlı olduğu trafoda enerji açığı normalin **{x['dtr_gap_z']:.1f} katı** (3 üstü şüpheli; bu trafodaki başka sayaçlardan da kaynaklanabilir)")
+    if x.get("drop_ratio", 0) > 0.15: out.append(f"Tüketim, beklenenin **%{x['drop_ratio'] * 100:.0f} altında**")
+    return out or ["Belirgin bir kanıt yok; skor düşük."]
+
+
+@st.dialog("Hane / sayaç ayrıntısı", width="large")
+def case_dialog(i, t, region=None, pos=None, dtr_score=None, key_sfx="x"):
+    """Tek sayaç ya da hane için: ne olmuş, hangi kanıt var, önerilen eylem. Alarm tablosu ve harita aynı pencereyi kullanır."""
+    L = get_live()
+    w, ldf, X = L["w"], L["df"], L["X"]
+    r, m, x = ldf.iloc[i], w["meters"].iloc[i], X.iloc[i]
+    days = pd.to_datetime(w["days"])
+    cut = W + t
+    flagged = bool(r.ev <= t) and bool(r.p_mk >= 0.5)           # gerçekten alarm veren sayaç (ev, alarm yoksa pencere sonuna ayarlıdır)
+    score = int(round(r.p_mk * 100)) if bool(r.ev <= t) else 0
+    lab, cls = status_of(score, r.p_bl if bool(r.ev <= t) else 0.0)
+    is_att_lab = r.lab in gen.ATTACKS
+
+    st.markdown(f'<div class="mtitle">{m.meter_id} · {m.subscriber_type} · {m.dtr_id}</div>'
+                f'<div class="msub">tarife {m.tariff} · günlük ortalama {m.base_kwh_day:.1f} kWh'
+                + (f' · konum (simüle): {pos[0]:.5f}, {pos[1]:.5f} · {region}' if pos is not None else '')
+                + f'</div><div class="riskbox" style="text-align:left;margin:6px 0"><span class="rs">{score}</span>'
+                f'<span class="chip {cls}">{lab}</span> <span class="msub">risk skoru (0-100)</span></div>', unsafe_allow_html=True)
+
+    lo = W - 14
+    dd = days[lo:cut + 1]
+    rep_d, tru_d = w["reported"][i].sum(1), w["true"][i].sum(1)
+    dow = days.dayofweek.values
+    exp = np.array([rep_d[:W][dow[:W] == dow[d]].mean() for d in range(D)])
+    fig = go.Figure()
+    for d in range(lo, cut + 1):
+        if w["holiday"][d]:
+            fig.add_vrect(x0=days[d] - pd.Timedelta(hours=12), x1=days[d] + pd.Timedelta(hours=12), fillcolor=HOL_BAND, line_width=0, layer="below")
+    fig.add_trace(go.Scatter(x=dd, y=exp[lo:cut + 1], name="Normalde beklenen", mode="lines", line=dict(color="#94A3B8", width=2, dash="dash")))
+    if is_att_lab:
+        fig.add_trace(go.Scatter(x=dd, y=tru_d[lo:cut + 1], name="Gerçekte harcanan (simülasyondan)", mode="lines",
+                                 line=dict(color="#10B981", width=2, dash="dot")))
+    fig.add_trace(go.Scatter(x=dd, y=rep_d[lo:cut + 1], name="Sayacın bildirdiği", mode="lines+markers",
+                             line=dict(color=BLUE, width=2.6), marker=dict(size=5)))
+    if flagged:
+        d0 = W + int(r.ev)
+        fig.add_vline(x=days[d0], line=dict(color=RED, width=2, dash="solid"))
+        fig.add_annotation(x=days[d0], y=1, yref="paper", text="alarm ilk burada", showarrow=False, yanchor="bottom",
+                           font=dict(color=RED, size=12), bgcolor="rgba(254,226,226,.9)")
+        if d0 <= cut:
+            fig.add_vrect(x0=days[d0] - pd.Timedelta(hours=12), x1=days[cut] + pd.Timedelta(hours=12), fillcolor="rgba(220,38,38,.06)", line_width=0, layer="below")
+    fig.update_layout(title="Günlük tüketim: saldırı/alarm öncesi ve sonrası", yaxis_title="kWh / gün", hovermode="x unified")
+    tr_date_axis(fig, dd, every=3)
+    pshow(fig, 330)
+
+    cL, cR = st.columns([1.15, 1])
+    with cL:
+        st.markdown("##### Ne olmuş?")
+        gap_kwh = max(float(tru_d[W:cut + 1].sum() - rep_d[W:cut + 1].sum()), 0.0)
+        st.markdown(_case_story(r.lab, rep_d[W:cut + 1].sum(), tru_d[W:cut + 1].sum()))
+        if flagged and not is_att_lab:
+            st.warning("Sistem bu sayaçta alarm verdi ama simülasyon etiketine göre saldırı yok: bu bir **yanlış alarm** örneği.")
+        st.markdown("##### Hangi kanıtlar var?")
+        for ln in _evidence_lines(x):
+            st.markdown(f"- {ln}")
+        st.markdown("##### Önerilen eylem")
+        if score >= 50:
+            st.markdown('<div class="decision alarm">Faturalandırmayı durdur, kaydı delil zincirine al ve saha ekibiyle sayacı yerinde kontrol et.</div>', unsafe_allow_html=True)
+        elif score >= 20:
+            st.markdown('<div class="decision">Uzaktan izlemeye devam et; skor yükselirse saha kontrolü planla.</div>', unsafe_allow_html=True)
+        else:
+            st.markdown('<div class="decision">İşlem gerekmiyor.</div>', unsafe_allow_html=True)
+    with cR:
+        if is_att_lab and gap_kwh > 0:
+            st.markdown(card("Eksik raporlanan enerji", f"{gap_kwh:.0f} kWh", "bu pencerede, simülasyondan bilinen"), unsafe_allow_html=True)
+        st.markdown(card("Klasik model", f"%{r.p_bl * 100:.0f}", "saldırı olasılığı · yalnız tüketime bakar"), unsafe_allow_html=True)
+        st.markdown(card("MASS-Kalkan", f"%{r.p_mk * 100:.0f}", "saldırı olasılığı · tüketim + ağ logu + trafo dengesi"), unsafe_allow_html=True)
+    if pos is not None:
+        st.write("")
+        if st.button("Bu haneye saha ekibi sevk et", type="primary", width="stretch", key=f"dlg_disp_{key_sfx}_{i}", disabled=score < 20):
+            do_dispatch_house(m.meter_id, region, pos[0], pos[1], score, lab, f"Hane düzeyi risk {score}, bağlı olduğu {m.dtr_id} skoru {dtr_score}")
+    st.caption("Not: saldırı etiketi ve \"gerçekte harcanan\" çizgisi simülasyondan gelir. Gerçek sistemde bunlar bilinmez; sistem yalnızca "
+               "bildirilen tüketim, ağ logu ve trafo enerji dengesine bakarak karar verir.")
+
+
+
 def meter_detail(L, i, t):
     """Seçili sayaç: fiziksel katman (saatlik tüketim), siber katman (log olayları), log tablosu ve karar kutusu."""
     w, ldf, X, gap = L["w"], L["df"], L["X"], L["gap"]
@@ -859,7 +978,7 @@ with tab_live:
             meter_detail(L, i_sel, t)
         if len(mk):
             with st.expander(f"Tüm MASS-Kalkan alarmları ({len(mk)})"):
-                tab = pd.DataFrame({"Gün": [str(days_all[W + int(e)].date()) for e in mk.ev], "Sayaç": mk.Sayaç.values,
+                tab = pd.DataFrame({"_i": mk.i.values.astype(int), "Gün": [str(days_all[W + int(e)].date()) for e in mk.ev], "Sayaç": mk.Sayaç.values,
                                     "Trafo": mk.Trafo.values, "Vektör": [TR.get(v, v) for v in mk.vektor],
                                     "Olasılık %": (mk.p_mk * 100).round(1).values,
                                     "Laboratuvar doğrulaması": ["saldırı" if a else "yanlış alarm" for a in mk.lab.isin(gen.ATTACKS)]})
@@ -876,7 +995,13 @@ with tab_live:
                 if ft.empty:
                     st.info("Bu filtreyle eşleşen alarm yok. Filtreleri gevşetin.")
                 else:
-                    st.dataframe(ft, hide_index=True, width="stretch")
+                    st.caption("Bir satırın solundaki kutuyu işaretleyin: o sayacın grafiği ve açıklaması bir pencerede açılır.")
+                    ev_a = st.dataframe(ft, hide_index=True, width="stretch", height=300, on_select="rerun", selection_mode="single-row",
+                                        column_config={"_i": None}, key=f"alarm_tbl_{S.get('alarm_tbl_n', 0)}")
+                    ra = tuple(ev_a.selection.rows) if ev_a and ev_a.selection else ()
+                    if ra:
+                        S.alarm_tbl_n = S.get("alarm_tbl_n", 0) + 1        # seçimi sıfırla: aynı satıra tekrar tıklanınca yine açılsın
+                        case_dialog(int(ft.iloc[ra[0]]["_i"]), t, key_sfx="alarm")
         if finished:
             S.playing = False
             st.rerun()
@@ -954,9 +1079,13 @@ with tab_geo:
         if rows_ and rows_ != S.house_last_tbl:
             S.house_sel = int(mem_sorted[rows_[0]])
         S.house_last_tbl = rows_
-        ptc = sel_pts("geo_map_c")
+        ptc = sel_pts(f"geo_map_c_{S.get('geo_c_n', 0)}")
+        _open_house = None
         if ptc and ptc != S.house_last_map and ptc[0][0] == 1 and ptc[0][1] < len(mem):
             S.house_sel = int(mem[ptc[0][1]])
+            _open_house = S.house_sel
+            S.geo_c_n = S.get("geo_c_n", 0) + 1                  # harita seçimini sıfırla: aynı haneye tekrar tıklanınca yine açılsın
+            ptc = ()
         S.house_last_map = ptc
         if S.house_sel is not None and S.house_sel not in mem:
             S.house_sel = None
@@ -968,9 +1097,14 @@ with tab_geo:
                         f'<div class="msub">Konum (simüle): {hp[hs][0]:.5f}, {hp[hs][1]:.5f} · trafoya bağlı hane</div>'
                         f'<div class="riskbox"><span class="rs">{int(risk_[hs])}</span><span class="chip {cls_}">{lab_}</span></div>',
                         unsafe_allow_html=True)
+            if st.button("🔍 Hane ayrıntı penceresini aç", width="stretch", key="open_house_dlg"):
+                _open_house = hs
             if st.button(f"Bu haneye saha ekibi sevk et ({mrow.meter_id})", width="stretch", key="disp_house", disabled=risk_[hs] < 20):
                 do_dispatch_house(mrow.meter_id, r["Bölge"], hp[hs][0], hp[hs][1], risk_[hs], lab_,
                                   f"Hane düzeyi risk {int(risk_[hs])}, bağlı olduğu {r.DTR} skoru {r.Skor}")
+
+        if _open_house is not None:
+            case_dialog(int(_open_house), t, region=r["Bölge"], pos=hp[_open_house], dtr_score=r.Skor, key_sfx="geo")
 
     with mc:
         view = st.radio("Görünüm", ["Tüm şehir (80 trafo)", "Seçili trafo yakın plan (10 hane)"], horizontal=True, label_visibility="collapsed")
@@ -1011,7 +1145,7 @@ with tab_geo:
                                             marker=dict(size=26, color="rgba(15,23,42,0.35)")))
             fig.update_layout(map=dict(style=map_style(), center=dict(lat=DTR_POS[g][0], lon=DTR_POS[g][1]), zoom=16.6),
                               height=520, margin=dict(l=0, r=0, t=0, b=0), template="massk")
-            st.plotly_chart(fig, width="stretch", on_select="rerun", selection_mode="points", key="geo_map_c", config={"displayModeBar": False})
+            st.plotly_chart(fig, width="stretch", on_select="rerun", selection_mode="points", key=f"geo_map_c_{S.get('geo_c_n', 0)}", config={"displayModeBar": False})
             st.caption("Kırmızı = alarm, turuncu = izle, mavi = normal. Gerçek şirkette hane koordinatları abone kayıt sisteminden gelir "
                        "ve aynı ekran eve nokta atışı sevk sağlar.")
 
@@ -1439,28 +1573,68 @@ with tab_data:
     pick_m = st.selectbox("Bir ev seçin ve gerçek verisini inceleyin", ids, index=0)
     e = S_df[S_df.meter_id == pick_m].sort_values("day").reset_index(drop=True)
     hrs = [f"h{h:02d}" for h in range(24)]
-    hc, tc = st.columns([3, 2])
+    e["Günlük"] = e[hrs].sum(axis=1)
+    e["Ort"] = (e.temp_min + e.temp_max) / 2
+    prof = e[hrs].mean(axis=0).values                              # tipik bir günün saatlik profili
+    BLK = [("Gece", 0, 6, "#E0E7FF"), ("Sabah", 6, 12, "#FEF9C3"), ("Öğleden sonra", 12, 18, "#DCFCE7"), ("Akşam piki", 18, 24, "#FFEDD5")]
+    share = {n_: prof[a_:b_].sum() / prof.sum() * 100 for n_, a_, b_, _ in BLK}
+    ph = int(np.argmax(prof))
+    med = float(e["Günlük"].median())
+    mad = float((e["Günlük"] - med).abs().median()) * 1.4826 or 0.1
+    lo_b, hi_b = max(med - 2.5 * mad, 0), med + 2.5 * mad
+    e["sapma"] = (e["Günlük"] - med) / med * 100
+    odd = e[((e["Günlük"] < lo_b) | (e["Günlük"] > hi_b)) & (e.bank_holiday == 0)]
+    st.markdown("##### Bu ev günün hangi saatinde elektrik kullanıyor?")
+    st.markdown(f"**{pick_m}** evi günde ortalama **{e['Günlük'].mean():.1f} kWh** tüketiyor. En yoğun saati **{ph:02d}:00-{ph + 1:02d}:00**; "
+                f"tüketimin **%{share['Akşam piki']:.0f}**'i akşam (18-24), **%{share['Gece']:.0f}**'i gece (00-06) saatlerinde. "
+                f"{len(e)} günün **{len(odd)}** tanesi bu evin normalinden belirgin sapıyor"
+                + ("; bunlar aşağıda kırmızı işaretli." if len(odd) else "; bu ev oldukça düzenli."))
+    show_t = st.checkbox("Londra sıcaklığını da göster", value=False, key="show_temp")
+    hc, tc = st.columns([2, 3])
     with hc:
-        fig = go.Figure(go.Heatmap(z=e[hrs].values.T, x=e.day, y=list(range(24)), colorscale="Blues",
-                                   colorbar=dict(title="kWh", thickness=12),
-                                   hovertemplate="%{x|%Y-%m-%d} saat %{y}:00<br>%{z:.3f} kWh<extra></extra>"))
-        fig.update_yaxes(title_text="Saat (0-23)", autorange="reversed")
-        fig.update_layout(title=f"Ev {pick_m}: saat saat elektrik tüketimi")
+        fig = go.Figure()
+        for n_, a_, b_, col_ in BLK:
+            fig.add_vrect(x0=a_ - 0.5, x1=b_ - 0.5, fillcolor=col_, opacity=.55, line_width=0, layer="below",
+                          annotation_text=n_, annotation_position="top left", annotation_font=dict(size=11, color="#475569"))
+        fig.add_trace(go.Scatter(x=list(range(24)), y=prof, mode="lines+markers", name="Ortalama tüketim", line=dict(color=BLUE, width=3, shape="spline"),
+                                 marker=dict(size=6),
+                                 hovertemplate="%{x:02d}:00-%{x:02d}:59<br>ortalama %{y:.2f} kWh<extra></extra>".replace(":02d", "")))
+        fig.update_xaxes(tickmode="array", tickvals=list(range(0, 24, 3)), ticktext=[f"{h:02d}:00" for h in range(0, 24, 3)], title_text="Günün saati")
+        fig.update_yaxes(title_text="kWh / saat", gridcolor=GRID, rangemode="tozero")
+        fig.update_layout(title="Tipik bir gün: saat saat ortalama tüketim", showlegend=False)
         pshow(fig, 340)
     with tc:
-        e["Günlük"] = e[hrs].sum(axis=1)
-        e["Ort"] = (e.temp_min + e.temp_max) / 2
         fig = make_subplots(specs=[[{"secondary_y": True}]])
         hol_bands(fig, e.day, e.bank_holiday)
-        fig.add_trace(go.Bar(x=e.day, y=e["Günlük"], name="Bu evin tüketimi (kWh/gün)", marker_color=BLUE, opacity=.85,
-                             hovertemplate="%{x|%Y-%m-%d}<br>%{y:.2f} kWh<extra></extra>"))
-        fig.add_trace(go.Scatter(x=e.day, y=e["Ort"], name="Londra sıcaklığı (°C, sağ eksen)",
-                                 line=dict(color=SLATE, width=1.6)), secondary_y=True)
-        fig.update_yaxes(title_text="kWh / gün", secondary_y=False, gridcolor=GRID)
-        fig.update_yaxes(title_text="°C", secondary_y=True, showgrid=False)
-        fig.update_layout(title="Evin günlük tüketimi ve Londra sıcaklığı (açık gri bant = tatil)")
+        fig.add_trace(go.Scatter(x=list(e.day) + list(e.day[::-1]), y=[hi_b] * len(e) + [lo_b] * len(e), fill="toself", fillcolor="rgba(16,185,129,.10)",
+                                 line=dict(width=0), hoverinfo="skip", name="Bu evin normal aralığı"), secondary_y=False)
+        fig.add_trace(go.Scatter(x=e.day, y=[med] * len(e), mode="lines", name="Bu evin tipik günü", line=dict(color="#94A3B8", width=1.6, dash="dash")))
+        fig.add_trace(go.Scatter(x=e.day, y=e["Günlük"], mode="lines", name="Günlük tüketim", line=dict(color=BLUE, width=2.4, shape="spline", smoothing=.4),
+                                 hovertemplate="%{x|%d %b %Y}<br>%{y:.1f} kWh<extra></extra>"))
+        if len(odd):
+            fig.add_trace(go.Scatter(x=odd.day, y=odd["Günlük"], mode="markers", name="Normalden sapan gün", marker=dict(color=RED, size=9, line=dict(color="#fff", width=1)),
+                                     customdata=odd["sapma"], hovertemplate="%{x|%d %b %Y}<br>%{y:.1f} kWh (normalden %{customdata:+.0f}%)<extra></extra>"))
+        if show_t:
+            fig.add_trace(go.Scatter(x=e.day, y=e["Ort"], name="Londra sıcaklığı (°C)", line=dict(color="#38BDF8", width=1.4)), secondary_y=True)
+            fig.update_yaxes(title_text="°C", secondary_y=True, showgrid=False)
+        fig.update_yaxes(title_text="kWh / gün", secondary_y=False, gridcolor=GRID, rangemode="tozero")
+        fig.update_layout(title="Günlük tüketim, bu evin normal aralığı ve sapan günler (gri bant = resmî tatil)")
+        tr_date_axis(fig, e.day, every=14)
         pshow(fig, 340)
-        st.caption("Hava ve tatil bütün Londra için aynıdır, evler arasında değişmez. Değişen, evin kendi tüketimidir.")
+    if len(odd):
+        st.caption("Sapan günler: " + ", ".join(f"{d_.strftime('%d.%m.%Y')} ({v_:+.0f}%)" for d_, v_ in zip(odd.day.head(6), odd["sapma"].head(6)))
+                   + (" ..." if len(odd) > 6 else "") + ". Tatil günleri sapma sayılmadı. Bu veri gerçek Londra verisidir ve saldırı içermez.")
+    else:
+        st.caption("Bu veri gerçek Londra verisidir ve saldırı içermez. Hava ve tatil bütün Londra için aynıdır; değişen evin kendi tüketimidir.")
+    with st.expander("Ayrıntı: saat × gün ısı haritası (koyu = o saatte çok tüketim)"):
+        fig = go.Figure(go.Heatmap(z=e[hrs].values.T, x=e.day, y=list(range(24)), colorscale="Blues",
+                                   colorbar=dict(title="kWh/saat", thickness=12),
+                                   hovertemplate="%{x|%d %b %Y} saat %{y}:00<br>%{z:.3f} kWh<extra></extra>"))
+        fig.update_yaxes(title_text="Günün saati", autorange="reversed", tickmode="array", tickvals=list(range(0, 24, 3)),
+                         ticktext=[f"{h:02d}:00" for h in range(0, 24, 3)])
+        fig.update_layout(title=f"Ev {pick_m}: her gün ve her saat için tüketim")
+        tr_date_axis(fig, e.day, every=14)
+        pshow(fig, 340)
     with st.expander("Ham tablo (ilk 8 satır)"):
         st.dataframe(S_df.head(8), hide_index=True, width="stretch")
     st.info("Sentetik katman: 80 evde 4 saldırı enjeksiyonu, OSOS ağ logu (replay, nonce, optik port, saat kayması) ve trafo ölçümü "
