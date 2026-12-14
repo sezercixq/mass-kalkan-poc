@@ -131,7 +131,7 @@ button[data-testid="stBaseButton-secondary"]:hover {border-color:#0052CC; color:
 .hstat .v {font-size:1.55rem; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.2;}
 .hstat .v small {font-size:.8rem; font-weight:500; color:#BFDBFE; margin-left:4px;}
 .hstat .l {font-size:.72rem; color:#BFDBFE; text-transform:uppercase; letter-spacing:.06em; margin-top:2px;}
-.kpi {box-shadow:0 1px 2px rgba(15,23,42,.05); transition:box-shadow .15s, transform .15s; border-top:3px solid #0052CC;}
+.kpi {margin-bottom:10px; box-shadow:0 1px 2px rgba(15,23,42,.05); transition:box-shadow .15s, transform .15s; border-top:3px solid #0052CC;}
 .kpi.alert {border-top-color:#DC2626;}
 .kpi:hover {box-shadow:0 6px 16px rgba(15,23,42,.10); transform:translateY(-1px);}
 [data-testid="stMetric"], .feed, .decision, .infobar {box-shadow:0 1px 2px rgba(15,23,42,.04);}
@@ -884,8 +884,11 @@ with tab_lab:
         go_btn = st.button("Senaryoyu Uygula ve Analiz Et", type="primary", width="stretch")
     st.markdown(f"Seçili senaryo: **{SCN[key]}**")
 
-    if go_btn:
+    _auto = S.get("result") is None
+    if go_btn or _auto:   # ilk açılışta ilk senaryo otomatik çalışır; sekme boş görünmesin
         S.runs += 1
+        if _auto and not go_btn:
+            S.expl_run = S.runs                              # otomatik çalışmada açılır pencere çıkmasın
         rng = np.random.default_rng(S.runs)
         w = gen.copy_world(clean)
         i = int(rng.choice(pool_all)) if pick == opts[0] else int(pool_all[opts.index(pick) - 1])

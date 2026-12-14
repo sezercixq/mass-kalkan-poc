@@ -7,7 +7,7 @@ Sunum bilgisayarında internet güvenilir değilse **mutlaka çevrimdışı dene
 |---|---|---|---|
 | 1 | Canlı İzleme | **Başlat**'a basın, hızı 2-3 yapın | "800 gerçek Londra evi, 15 gün; sistem alarmı günü gününe veriyor." |
 | 2 | Canlı İzleme | En üstteki sayacı seçin, grafiği gösterin | "Mavi bildirilen, yeşil gerçek tüketim; kırmızı noktalar yakalanan sahtecilik." |
-| 3 | Saldırı Simülasyonu | **SKTT Limit Kaçırma** → *Senaryoyu Uygula*; sonra **Meşru Tatil** kontrolü | "Saldırıyı yakalıyor, masum tatilde alarm vermiyor." |
+| 3 | Saldırı Simülasyonu | Sekme hazır SKTT sonucuyla açılır; kartlardan başka senaryo seçip *Senaryoyu Uygula*; sonra **Meşru Tatil** kontrolü | "Saldırıyı yakalıyor, masum tatilde alarm vermiyor." |
 | 4 | Bölgesel Risk Haritası | Kritik trafoyu seçin → *Saha ekibi sevk et* | "Alarm doğrudan iş emrine dönüşüyor." |
 | 5 | Model & ROBUST | Tabloyu gösterin | "Sadece tüketim F1 %71 → MASS-Kalkan %97; yanlış alarm %0." |
 | 6 | Adli Bilişim | oturum zincirini doğrulayın, sonra *tahrif et (test)* düğmesiyle ihlali yakalatın | "Delil SHA-256 zinciriyle değiştirilemez." |
