@@ -189,6 +189,9 @@ pip install -r requirements.txt
 python run_pipeline.py                          # tüm hat (~40 sn), hazır örnekten
 python run_pipeline.py --rebuild-sample --raw C:\london_raw   # ham Londra verisinden yeniden (~1-3 dk)
 streamlit run dashboard/app.py                  # canlı demo
+```
+**Tek komutla demo:** `.\run_demo.ps1` (Windows) veya `./run_demo.sh` (Linux/macOS); sanal ortamı, bağımlılıkları ve çıktıları gerekirse kendisi hazırlar. İnternet yoksa `-Offline` / `--offline`: harita altlığı düz zemine geçer, her şey yerelde çalışır. Sunum akışı: [DEMO.md](DEMO.md).
+```powershell
 python -m forensics.tamper_verifier             # delil zincirini doğrula
 python -m detection_engine.hybrid_detector --robustness   # çoklu tohum (~6 dk)
 ```

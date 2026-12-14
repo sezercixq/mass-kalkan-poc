@@ -8,6 +8,8 @@ Kenar çubuğu yoktur: her kontrol, ait olduğu sekmenin içindedir.
 Gerçek: Londra ev tüketimi, hava durumu, resmî tatil.  Sentetik: saldırılar, OSOS logu, trafo ölçümü.
 """
 import json
+import os
+import socket
 import sys
 from pathlib import Path
 
@@ -141,6 +143,23 @@ def hol_bands(fig, days, hol, **kw):
         if h:
             fig.add_vrect(x0=d - pd.Timedelta(hours=12), x1=d + pd.Timedelta(hours=12), fillcolor=HOL_BAND,
                           line_width=0, layer="below", **kw)
+
+
+@st.cache_resource(ttl=120)
+def map_style():
+    """Harita altlığı: internet varsa OpenStreetMap, yoksa (veya MASS_KALKAN_OFFLINE=1) çevrimdışı düz altlık.
+    Çevrimdışıyken trafo/hane noktaları ve kapsama daireleri yine çizilir; yalnızca sokak haritası görünmez."""
+    if os.environ.get("MASS_KALKAN_OFFLINE", "").strip() not in ("", "0"):
+        return "white-bg"
+    try:
+        socket.create_connection(("tile.openstreetmap.org", 443), timeout=1.5).close()
+        return "open-street-map"
+    except OSError:
+        return "white-bg"
+
+
+MAP_NOTE = ("Çevrimdışı mod: sokak haritası yüklenemedi, noktalar ve kapsama alanları düz zeminde gösteriliyor."
+            " İnternet varken harita altlığı otomatik gelir.")
 
 
 # --------------------------------------------------------------------------- önbellek
@@ -718,11 +737,11 @@ with tab_geo:
                                         marker=dict(size=(12 + rt.Skor / 4).tolist(), color=rt.Skor.tolist(), cmin=0, cmax=100,
                                                     colorscale=[[0, "#BFDBFE"], [0.2, "#93C5FD"], [0.4, "#FBBF24"], [0.6, "#F97316"], [1, "#DC2626"]],
                                                     colorbar=dict(title="Skor", thickness=10, len=0.6))))
-            fig.update_layout(map=dict(style="open-street-map", center=dict(lat=51.50, lon=-0.09), zoom=9.6),
+            fig.update_layout(map=dict(style=map_style(), center=dict(lat=51.50, lon=-0.09), zoom=9.6),
                               height=520, margin=dict(l=0, r=0, t=0, b=0), template="plotly_white")
             st.plotly_chart(fig, width="stretch", on_select="rerun", selection_mode="points", key="geo_map", config={"displayModeBar": False})
             st.caption("Haritadaki bir noktaya tıklayın ya da sağdan trafo seçin; yakın plan görünümünde trafonun 10 hanesi görünür. "
-                       "Harita altlığı internet gerektirir.")
+                       "Sokak altlığı internet gerektirir; internet yoksa otomatik düz zemine geçer." if map_style() == "open-street-map" else MAP_NOTE)
         else:
             st.markdown(f"**{r.DTR} kapsama alanı** (daire ≈ {R_M:.0f} m; nokta = hane, renk = risk; **konumlar simüledir**)")
             clat, clon = circle_ll(DTR_POS[g][0], DTR_POS[g][1])
@@ -741,7 +760,7 @@ with tab_geo:
                 j = S.house_sel
                 fig.add_trace(go.Scattermap(lat=[hp[j][0]], lon=[hp[j][1]], mode="markers", hoverinfo="skip", showlegend=False,
                                             marker=dict(size=26, color="rgba(15,23,42,0.35)")))
-            fig.update_layout(map=dict(style="open-street-map", center=dict(lat=DTR_POS[g][0], lon=DTR_POS[g][1]), zoom=16.6),
+            fig.update_layout(map=dict(style=map_style(), center=dict(lat=DTR_POS[g][0], lon=DTR_POS[g][1]), zoom=16.6),
                               height=520, margin=dict(l=0, r=0, t=0, b=0), template="plotly_white")
             st.plotly_chart(fig, width="stretch", on_select="rerun", selection_mode="points", key="geo_map_c", config={"displayModeBar": False})
             st.caption("Kırmızı = alarm, turuncu = izle, mavi = normal. Gerçek şirkette hane koordinatları abone kayıt sisteminden gelir "

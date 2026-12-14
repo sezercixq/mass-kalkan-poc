@@ -1,0 +1,17 @@
+# Final demo akışı (≈ 3 dakika)
+
+**Hazırlık (sunumdan önce):** `.\run_demo.ps1` (internet yoksa `.\run_demo.ps1 -Offline`). Tarayıcıda tam ekran açın (F11), sekme başına bir kez tıklayıp ısıtın.
+Sunum bilgisayarında internet güvenilir değilse **mutlaka çevrimdışı deneyin**: tüm veri ve model yerelde, yalnızca harita altlığı internet ister (yoksa otomatik düz zemine geçer).
+
+| # | Sekme | Ne yapın | Tek cümlelik mesaj |
+|---|---|---|---|
+| 1 | Canlı İzleme | **Başlat**'a basın, hızı 2-3 yapın | "800 gerçek Londra evi, 15 gün; sistem alarmı günü gününe veriyor." |
+| 2 | Canlı İzleme | En üstteki sayacı seçin, grafiği gösterin | "Mavi bildirilen, yeşil gerçek tüketim; kırmızı noktalar yakalanan sahtecilik." |
+| 3 | Saldırı Simülasyonu | **SKTT Limit Kaçırma** → *Senaryoyu Uygula*; sonra **Meşru Tatil** kontrolü | "Saldırıyı yakalıyor, masum tatilde alarm vermiyor." |
+| 4 | Bölgesel Risk Haritası | Kritik trafoyu seçin → *Saha ekibi sevk et* | "Alarm doğrudan iş emrine dönüşüyor." |
+| 5 | Model & ROBUST | Tabloyu gösterin | "Sadece tüketim F1 %71 → MASS-Kalkan %97; yanlış alarm %0." |
+| 6 | Adli Bilişim | oturum zincirini doğrulayın, sonra *tahrif et (test)* düğmesiyle ihlali yakalatın | "Delil SHA-256 zinciriyle değiştirilemez." |
+
+**Dürüst söyleyin (jüri sorarsa):** saldırılar, OSOS logu ve trafo ölçümü sentetiktir; tüketim, hava ve tatil gerçektir. SKTT en zor vektördür (recall %80). Konumlar simüledir.
+
+**Sorun olursa:** sayfayı yenileyin (F5); hâlâ olmazsa `python run_pipeline.py` ve ardından yeniden başlatın. Yedek: `outputs/kanit_grafigi.png` ve `outputs/adli_rapor_VAKA_0001.html`.
