@@ -203,6 +203,11 @@ def get_model():
 
 
 @st.cache_resource
+def get_clean_features():
+    return eng.extract_features(get_clean_world())
+
+
+@st.cache_resource
 def get_clean_world():
     return gen.make_london_world(seed=777)
 
@@ -647,6 +652,28 @@ with tab_live:
                       unsafe_allow_html=True)
         st.caption("Kayıp, saldırı enjeksiyonundan bilinen gerçek tüketimle hesaplanır (gerçek sistemde bu etiket yoktur). "
                    "Tarife kaydırmada toplam kWh değişmediği için bu kart onun parasal etkisini içermez.")
+        with st.expander("Ölçek ve etki hesaplayıcı: bu sonuç gerçek bir şebekede ne kadar değer üretir?"):
+            n_q, n_d = int(len(mk)), t + 1
+            if n_q == 0 or n_d <= 0 or rec_kwh <= 0:
+                st.caption("Hesap için önce oynatmayı başlatın; ilk karantinadan sonra kişi başı kayıp ölçülür.")
+            else:
+                per_day = rec_kwh / n_q / n_d                        # karantinaya alınan sayaç başına günlük kayıp (simülasyondan)
+                recall_ = (_M.get("mass_kalkan", {}) or {}).get("recall", 0.95)
+                e1, e2, e3 = st.columns(3)
+                n_m = e1.number_input("Toplam sayaç sayısı", 10_000, 100_000_000, 1_000_000, step=100_000,
+                                      help="Dağıtım şirketinin sayaç sayısı. Aydem/Gediz ölçeği için kendi rakamınızı girin.")
+                prev = e2.slider("Sahtecilik yaygınlığı (%)", 0.1, 5.0, 1.0, 0.1,
+                                 help="Sayaçların yüzde kaçı saldırıya uğramış? PoC'de %10 kurduk; gerçek oranı bilmiyoruz, varsayımdır.")
+                eff = e3.slider("Sahada doğrulanan alarm oranı (%)", 10, 100, 60, 5,
+                                help="Alarmların kaçı saha ekibince doğrulanıp faturaya yansıtılır.")
+                kwh_y = n_m * prev / 100 * recall_ * (eff / 100) * per_day * 365
+                m1, m2, m3 = st.columns(3)
+                m1.markdown(card("Yakalanan sahte sayaç", tr_(n_m * prev / 100 * recall_), f"recall %{recall_*100:.0f} ile"), unsafe_allow_html=True)
+                m2.markdown(card("Yıllık geri kazanılan enerji", f"{tr_(kwh_y)} kWh", f"sayaç başı {per_day:.1f} kWh/gün (simülasyondan)"),
+                            unsafe_allow_html=True)
+                m3.markdown(card("Yıllık parasal etki", f"{tr_(kwh_y * price)} TL", f"{price:.1f} TL/kWh"), unsafe_allow_html=True)
+                st.caption("Bu bir ölçekleme tahminidir, ölçüm değildir: sayaç başı kayıp simülasyondaki saldırılardan, yaygınlık ve doğrulama oranı sizin girdiğiniz "
+                           "varsayımlardan gelir. Gerçek sonuç, ağdaki gerçek saldırı oranına ve saha doğrulama kapasitesine bağlıdır.")
         st.write("")
 
         left, right = st.columns([2.2, 1])
@@ -1049,6 +1076,41 @@ with tab_lab:
         st.caption(f"Her seviyede {lv[0]['n']} sayaç saldırıya uğratıldı (her trafodan bir sayaç, 2 tekrar). Temiz sayaçlarda yanlış alarm "
                    f"%{max(r['hibrit_fpr'] for r in lv)*100:.1f}. Dürüst not: model eğitimde yalnızca %25-35 ölçeklemeyi gördü; test edilen sayaçlar "
                    "eğitimde normal örnek olarak bulunduğu için sonuç temkinli olabilir.")
+
+
+    # ---- vaka başına açıklanabilirlik: "Neden alarm verdi?"
+    with ex:
+        if res:
+            FEAT_TR = {"drop_ratio": "Tüketim düşüş oranı", "z_score": "Tüketim z-skoru", "peak_share_delta": "Puant payı değişimi",
+                       "night_share_delta": "Gece payı değişimi", "zero_hour_frac": "Sıfır tüketim saati oranı", "sktt_crossing": "SKTT limit geçişi",
+                       "replay_cnt": "Replay sayısı", "nonce_cnt": "Nonce hatası", "optical_fail_cnt": "Optik port ihlali",
+                       "max_clock_drift": "Maks. saat kayması", "drift_days_gt120": "Saat kayması >120 sn gün sayısı",
+                       "cyber_alarm_count": "Siber alarm sayısı", "dtr_gap_excess_ratio": "Trafo enerji açığı oranı",
+                       "dtr_gap_z": "Trafo açığı z-skoru", "gap_explained": "Açığın bu sayaçla açıklanan kısmı",
+                       "drop_share_of_dtr": "Düşüşün trafo açığındaki payı", "in_best_subset": "Açığı açıklayan alt kümede",
+                       "unexplained_gap_z": "Açıklanamayan açık z-skoru", "ols_beta": "Günlük trafo atfı (beta)", "ols_t": "Günlük trafo atfı (t)",
+                       "hr_beta": "Saatlik trafo atfı (beta)", "hr_t": "Saatlik trafo atfı (t)",
+                       "temp_consumption_corr": "Sıcaklık-tüketim korelasyonu", "temp_corr_delta": "Korelasyon değişimi",
+                       "temp_adj_drop": "Hava-normalize düşüş", "cold_day_uplift_delta": "Soğuk gün yük artışı farkı",
+                       "holiday_dev": "Tatil günü sapması", "peer_norm_drop": "Filo-normalize düşüş"}
+            _Xc = get_clean_features()
+            _x = res["xi"][eng.HYBRID_FEATURES].astype(float)
+            _mu, _sd = _Xc[eng.HYBRID_FEATURES].mean(), _Xc[eng.HYBRID_FEATURES].std().replace(0, 1) + 1e-9
+            _z = ((_x - _mu) / _sd).clip(-6, 6)
+            _imp = pd.Series(models["hybrid"].feature_importances_, index=eng.HYBRID_FEATURES)
+            _contrib = (_imp * _z.abs()).sort_values(ascending=False).head(6)
+            _tot = float((_imp * _z.abs()).sum()) or 1.0
+            st.markdown("##### Neden bu karar? En çok ağırlık veren kanıtlar")
+            fig = go.Figure(go.Bar(y=[FEAT_TR.get(f, f) for f in _contrib.index], x=(_contrib / _tot * 100).round(1), orientation="h",
+                                   marker_color=RED if is_att else BLUE, text=[f"%{v:.0f}" for v in (_contrib / _tot * 100)],
+                                   textposition="outside",
+                                   customdata=[[float(_x[f]), float(_mu[f])] for f in _contrib.index],
+                                   hovertemplate="%{y}<br>Bu sayaç: %{customdata[0]:.2f} · normal sayaç ortalaması: %{customdata[1]:.2f}<extra></extra>"))
+            fig.update_layout(title="Karara katkı payı (%)", xaxis=dict(gridcolor=GRID, range=[0, max(100, float(_contrib.max() / _tot * 100) + 15)]),
+                              yaxis=dict(autorange="reversed"))
+            pshow(fig, 300)
+            st.caption("Katkı = özelliğin modeldeki önemi x bu sayacın normal (temiz) sayaçlardan sapması. Üzerine gelince bu sayacın değerini ve normal ortalamayı görürsünüz. "
+                       "Bu, tam bir SHAP açıklaması değil, hızlı ve şeffaf bir yaklaşıktır.")
 
 
 # =========================================================================== 3) MODEL & ROBUST KIYASLAMA
