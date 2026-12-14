@@ -208,6 +208,16 @@ button[data-testid="stBaseButton-secondary"] {border-radius:8px;}
 .story .st1 {font-size:1.3rem; font-weight:700; color:#0F172A; margin-top:2px;}
 .story .st2 {font-size:.98rem; color:#334155; margin-top:2px;}
 @media (max-width:1100px) {.pcs {grid-template-columns:1fr;}}
+.cmp {background:#FFFFFF; border:1px solid #E2E8F0; border-radius:10px; padding:10px 16px; box-shadow:0 1px 2px rgba(15,23,42,.05);}
+.cmp .ct {font-size:.74rem; font-weight:700; letter-spacing:.08em; color:#64748B; text-transform:uppercase; margin-bottom:6px;}
+.cmp .cr {display:flex; align-items:center; gap:12px; margin:5px 0;}
+.cmp .cl {width:170px; font-size:.86rem; color:#334155;}
+.cmp .trk {position:relative; flex:1; height:12px; background:#EEF2F7; border-radius:999px; overflow:visible;}
+.cmp .fill {height:100%; border-radius:999px; transition:width .6s ease;}
+.cmp .fill.b {background:#94A3B8;} .cmp .fill.h {background:linear-gradient(90deg,#0052CC,#0B2A5B);}
+.cmp .thr {position:absolute; left:50%; top:-4px; width:2px; height:20px; background:#DC2626; border-radius:2px;}
+.cmp b {width:62px; text-align:right; font-variant-numeric:tabular-nums;}
+.cmp .cn {font-size:.78rem; color:#64748B; margin-top:4px;}
 @media (max-width:1100px) {.hstats {grid-template-columns:repeat(2,1fr);} .hero .ht {font-size:1.3rem;}}
 </style>
 """, unsafe_allow_html=True)
@@ -422,7 +432,8 @@ def status_of(score, p_bl):
     return "NORMAL", "ok"
 
 
-models, clean = get_model(), get_clean_world()
+with st.spinner("Model ve veri yükleniyor (ilk açılışta birkaç saniye sürebilir)..."):
+    models, clean = get_model(), get_clean_world()
 VAC, DIP = sim.natural_behavior_labels(clean)
 S = st.session_state
 S.setdefault("t", NW - 1); S.setdefault("playing", False); S.setdefault("speed", 1.0)
@@ -824,7 +835,20 @@ with tab_live:
                                     "Trafo": mk.Trafo.values, "Vektör": [TR.get(v, v) for v in mk.vektor],
                                     "Olasılık %": (mk.p_mk * 100).round(1).values,
                                     "Laboratuvar doğrulaması": ["saldırı" if a else "yanlış alarm" for a in mk.lab.isin(gen.ATTACKS)]})
-                st.dataframe(tab, hide_index=True, width="stretch")
+                f1_, f2_, f3_ = st.columns([2, 1.4, 1.4])
+                vsel = f1_.multiselect("Vektör", sorted(tab["Vektör"].unique()), key="alarm_f_vec", placeholder="Tümü")
+                pmin = f2_.slider("En düşük olasılık (%)", 50, 100, 50, key="alarm_f_p")
+                tq = f3_.text_input("Trafo ara (ör. DTR-012)", key="alarm_f_dtr")
+                ft = tab[(tab["Olasılık %"] >= pmin)]
+                if vsel:
+                    ft = ft[ft["Vektör"].isin(vsel)]
+                if tq.strip():
+                    ft = ft[ft["Trafo"].str.contains(tq.strip(), case=False, regex=False)]
+                st.caption(f"{len(ft)} / {len(tab)} alarm gösteriliyor")
+                if ft.empty:
+                    st.info("Bu filtreyle eşleşen alarm yok. Filtreleri gevşetin.")
+                else:
+                    st.dataframe(ft, hide_index=True, width="stretch")
         if finished:
             S.playing = False
             st.rerun()
@@ -1091,6 +1115,16 @@ with tab_lab:
                                alert=res["p_b"] >= .5), unsafe_allow_html=True)
             k[2].markdown(card("Gerçek durum", "Masum" if key_r in CONTROL else "Saldırı", TR.get(key_r, key_r)), unsafe_allow_html=True)
             k[3].markdown(card("Tespit edilen vektör", TR.get(vec, "—") if is_att else "—", "model ve log kanıtından atıf"), unsafe_allow_html=True)
+            st.write("")
+            def _cmp(lbl, p_, cls):
+                return (f'<div class="cr"><span class="cl">{lbl}</span><div class="trk"><div class="fill {cls}" style="width:{p_ * 100:.1f}%"></div>'
+                        f'<div class="thr" title="Karar eşiği %50"></div></div><b>{tr_dec(f"%{p_ * 100:.1f}")}</b></div>')
+            _pv = (_M.get("per_vector_recall", {}) or {}).get(key_r)
+            _note = (f"Bu saldırı türünde çapraz doğrulama recall'u: klasik %{_pv['baseline'] * 100:.0f} → MASS-Kalkan %{_pv['mass_kalkan'] * 100:.0f}."
+                     if isinstance(_pv, dict) else "Dikey çizgi karar eşiğidir (%50). Bu bir tek sayaç örneğidir, başarım ölçümü değildir.")
+            st.markdown('<div class="cmp"><div class="ct">Yan yana: aynı sayaç, iki model</div>'
+                        + _cmp("Klasik (yalnız tüketim)", res["p_b"], "b") + _cmp("MASS-Kalkan", res["p_h"], "h")
+                        + f'<div class="cn">{_note}</div></div>', unsafe_allow_html=True)
             st.write("")
             if key_r == "CYBER_ONLY":
                 if not is_att:
