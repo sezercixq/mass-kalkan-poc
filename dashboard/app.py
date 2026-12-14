@@ -30,7 +30,7 @@ sys.path.insert(0, str(ROOT))
 from data_governance import london_loader as ldn  # noqa: E402
 from data_governance import telemetry_generator as gen  # noqa: E402
 from data_governance.quarantine_manager import sktt_policy_mask  # noqa: E402
-from detection_engine import hybrid_detector as eng  # noqa: E402
+from detection_engine import case_view, hybrid_detector as eng  # noqa: E402
 from forensics import evidence_packager as vault, tamper_verifier as verifier  # noqa: E402
 from red_team import fdia_attack_simulator as sim  # noqa: E402
 
@@ -643,43 +643,18 @@ def _flatten_day_hours(a):
     return a.sum(axis=1)
 
 
-def _case_story(label, rep_s, tru_s):
-    gap = tru_s - rep_s
-    return {
-        "SKTT_3000_EVASION": f"Sayacın merkeze bildirdiği tüketim **sistematik olarak %25-35 küçültülmüş** görünüyor. Bu pencerede evin gerçekte harcadığı **{tru_s:.0f} kWh**, merkeze görünen **{rep_s:.0f} kWh** (**{gap:.0f} kWh** eksik). Olası amaç: yıllık 3.000 kWh sınırının altında kalmak.",
-        "OSOS_PACKET_REPLAY": f"Sayacın **eski ve düşük tüketimli kayıtları tekrar tekrar** merkeze gönderilmiş gibi görünüyor (paket tekrarı). Gerçek tüketim **{tru_s:.0f} kWh**, bildirilen **{rep_s:.0f} kWh**.",
-        "OPTICAL_PORT_TAMPER": f"Sayacın **optik/RS-485 portuna yetkisiz erişim** denemesi var ve bildirilen tüketim neredeyse **sıfıra** çekilmiş. Gerçek **{tru_s:.0f} kWh**, bildirilen **{rep_s:.0f} kWh**.",
-        "TARIFF_TIME_SHIFT": f"Sayacın **saati kaydırılmış**: pahalı akşam saatlerindeki tüketim, ucuz gece saatlerinde kaydedilmiş gibi. **Toplam kWh neredeyse aynı** ({rep_s:.0f} ve {tru_s:.0f}) olduğu için günlük toplam grafiği bunu göstermez; fark saat dağılımındadır.",
-        "CYBER_ONLY": "Tüketim normal; yalnızca tek seferlik log olayları (port/nonce hatası) var. **Saldırı değil**, izleme uyarısıdır.",
-        "BENIGN_VACATION": "Tüketim düşüşü **gerçek bir tatil/evde olmama** durumundan geliyor ve log temiz. Saldırı değil.",
-        "NATURAL_DIP": "Tüketim düşüşü evin **kendi doğal dalgalanmasından**; log temiz. Saldırı değil.",
-        "NORMAL": "Bu sayaçta belirgin bir sorun görünmüyor: tüketim kendi normal seyrinde, log temiz.",
-    }.get(label, "Bu sayaç için simülasyonda bir saldırı etiketi yok.")
-
-
-def _evidence_lines(x):
-    out = []
-    if x.get("replay_cnt", 0) > 0: out.append(f"Paket tekrarı (replay) görülen gün: **{int(x['replay_cnt'])}**")
-    if x.get("nonce_cnt", 0) > 0: out.append(f"Hatalı tek kullanımlık kod (nonce): **{int(x['nonce_cnt'])}** kez")
-    if x.get("optical_fail_cnt", 0) > 0: out.append(f"Optik port yetki hatası: **{int(x['optical_fail_cnt'])}** kez")
-    if x.get("max_clock_drift", 0) > 120: out.append(f"Saat kayması: en fazla **{x['max_clock_drift']:.0f} sn** (120 sn üstü şüpheli)")
-    if x.get("dtr_gap_z", 0) > 3: out.append(f"Bağlı olduğu trafoda enerji açığı normalin **{x['dtr_gap_z']:.1f} katı** (3 üstü şüpheli; bu trafodaki başka sayaçlardan da kaynaklanabilir)")
-    if x.get("drop_ratio", 0) > 0.15: out.append(f"Tüketim, beklenenin **%{x['drop_ratio'] * 100:.0f} altında**")
-    return out or ["Belirgin bir kanıt yok; skor düşük."]
-
-
 @st.dialog("Hane / sayaç ayrıntısı", width="large")
 def case_dialog(i, t, region=None, pos=None, dtr_score=None, key_sfx="x"):
-    """Tek sayaç ya da hane için: ne olmuş, hangi kanıt var, önerilen eylem. Alarm tablosu ve harita aynı pencereyi kullanır."""
+    """Tek sayaç ya da hane için: ne olmuş, hangi kanıt var, önerilen eylem. Alarm tablosu ve harita aynı pencereyi kullanır.
+    Metin ve sayılar detection_engine/case_view.py'den gelir (modele dokunmaz, yalnız anlatır)."""
     L = get_live()
     w, ldf, X = L["w"], L["df"], L["X"]
     r, m, x = ldf.iloc[i], w["meters"].iloc[i], X.iloc[i]
     days = pd.to_datetime(w["days"])
     cut = W + t
-    flagged = bool(r.ev <= t) and bool(r.p_mk >= 0.5)           # gerçekten alarm veren sayaç (ev, alarm yoksa pencere sonuna ayarlıdır)
-    score = int(round(r.p_mk * 100)) if bool(r.ev <= t) else 0
-    lab, cls = status_of(score, r.p_bl if bool(r.ev <= t) else 0.0)
-    is_att_lab = r.lab in gen.ATTACKS
+    f = case_view.case_facts(w, i, x, float(r.p_mk), float(r.p_bl), float(r.ev), r.lab, L["daily_r"], L["exp"], t)
+    score = f["score"]
+    lab, cls = status_of(score, r.p_bl if f["visible"] else 0.0)
 
     st.markdown(f'<div class="mtitle">{m.meter_id} · {m.subscriber_type} · {m.dtr_id}</div>'
                 f'<div class="msub">tarife {m.tariff} · günlük ortalama {m.base_kwh_day:.1f} kWh'
@@ -689,59 +664,91 @@ def case_dialog(i, t, region=None, pos=None, dtr_score=None, key_sfx="x"):
 
     lo = W - 14
     dd = days[lo:cut + 1]
-    rep_d, tru_d = w["reported"][i].sum(1), w["true"][i].sum(1)
-    dow = days.dayofweek.values
-    exp = np.array([rep_d[:W][dow[:W] == dow[d]].mean() for d in range(D)])
+    rd, td = f["rd"], f["td"]
     fig = go.Figure()
     for d in range(lo, cut + 1):
         if w["holiday"][d]:
             fig.add_vrect(x0=days[d] - pd.Timedelta(hours=12), x1=days[d] + pd.Timedelta(hours=12), fillcolor=HOL_BAND, line_width=0, layer="below")
-    fig.add_trace(go.Scatter(x=dd, y=exp[lo:cut + 1], name="Normalde beklenen", mode="lines", line=dict(color="#94A3B8", width=2, dash="dash")))
-    if is_att_lab:
-        fig.add_trace(go.Scatter(x=dd, y=tru_d[lo:cut + 1], name="Gerçekte harcanan (simülasyondan)", mode="lines",
-                                 line=dict(color="#10B981", width=2, dash="dot")))
-    fig.add_trace(go.Scatter(x=dd, y=rep_d[lo:cut + 1], name="Sayacın bildirdiği", mode="lines+markers",
-                             line=dict(color=BLUE, width=2.6), marker=dict(size=5)))
-    if flagged:
-        d0 = W + int(r.ev)
-        fig.add_vline(x=days[d0], line=dict(color=RED, width=2, dash="solid"))
-        fig.add_annotation(x=days[d0], y=1, yref="paper", text="alarm ilk burada", showarrow=False, yanchor="bottom",
-                           font=dict(color=RED, size=12), bgcolor="rgba(254,226,226,.9)")
-        if d0 <= cut:
-            fig.add_vrect(x0=days[d0] - pd.Timedelta(hours=12), x1=days[cut] + pd.Timedelta(hours=12), fillcolor="rgba(220,38,38,.06)", line_width=0, layer="below")
-    fig.update_layout(title="Günlük tüketim: saldırı/alarm öncesi ve sonrası", yaxis_title="kWh / gün", hovermode="x unified")
+    fig.add_trace(go.Scatter(x=dd, y=f["exp_disp"][lo:cut + 1], name="Normalde beklenen (geçmiş ortalama, mevsim/hava düzeltmeli)", mode="lines",
+                             line=dict(color="#64748B", width=2, dash="dash")))
+    if f["is_att"]:
+        fig.add_trace(go.Scatter(x=dd, y=td[lo:cut + 1], name="Gerçekte harcanan (simülasyondan)", mode="lines",
+                                 line=dict(color="rgba(16,185,129,.35)", width=9)))
+    fig.add_trace(go.Scatter(x=dd, y=rd[lo:cut + 1], name="Sayacın bildirdiği", mode="lines+markers",
+                             line=dict(color=BLUE, width=2.4), marker=dict(size=5)))
+    if f["start"] is not None and f["start"] <= cut:
+        fig.add_vline(x=days[f["start"]], line=dict(color="#F59E0B", width=2, dash="dot"))
+        fig.add_annotation(x=days[f["start"]], y=0.98, yref="paper", text="saldırı başladı (simülasyon)", showarrow=False, yanchor="top", xanchor="left",
+                           font=dict(color="#B45309", size=11), bgcolor="rgba(254,243,199,.9)")
+    if f["first_alarm"] is not None:
+        d0 = f["first_alarm"]
+        fig.add_vline(x=days[d0], line=dict(color=RED, width=2))
+        fig.add_annotation(x=days[d0], y=0, yref="paper", text="ilk işaret", showarrow=False, yanchor="top",
+                           font=dict(color=RED, size=11), bgcolor="rgba(254,226,226,.9)")
+        fig.add_vrect(x0=days[d0] - pd.Timedelta(hours=12), x1=days[cut] + pd.Timedelta(hours=12), fillcolor="rgba(220,38,38,.06)", line_width=0, layer="below")
+    fig.update_layout(title="Günlük tüketim (kWh/gün)", yaxis_title="kWh / gün", hovermode="x unified",
+                      legend=dict(orientation="h", y=-0.22))
     tr_date_axis(fig, dd, every=3)
-    pshow(fig, 330)
+    pshow(fig, 340)
+    if f["pre_ratio"] > 1.5 or f["pre_ratio"] < 0.6:
+        st.caption(f"Not: kesikli çizgi modelin 75 günlük geçmiş referansıdır, gerçek değer değildir. Bu evin tüketimi, saldırıdan önceki iki haftada bile referansın "
+                   f"**%{f['pre_ratio'] * 100:.0f}'i** düzeyinde (evin kendi gerçek dalgalanması); bu fark tek başına saldırı kanıtı sayılmaz.")
+    if f["label"] == "TARIFF_TIME_SHIFT":
+        st.caption("Bu saldırıda günlük toplam değişmez, bu yüzden bildirilen ve gerçek çizgi üst üste biner. Fark aşağıdaki saat dağılımı grafiğindedir.")
+    elif f["is_att"]:
+        st.caption("Gerçek tüketim çizgisi (kalın yeşil) bildirilenin altında/arkasında kalıyorsa aradaki fark saldırıyla gizlenen enerjidir.")
+
+    if f["is_att"]:
+        hrs = list(range(24))
+        fig2 = go.Figure()
+        fig2.add_vrect(x0=-0.5, x1=5.5, fillcolor="rgba(59,130,246,.08)", line_width=0, layer="below")
+        fig2.add_vrect(x0=16.5, x1=21.5, fillcolor="rgba(245,158,11,.10)", line_width=0, layer="below")
+        fig2.add_trace(go.Scatter(x=hrs, y=f["hist_prof"], name="Geçmiş ortalama (saldırı öncesi)", mode="lines", line=dict(color="#64748B", width=2, dash="dash")))
+        fig2.add_trace(go.Scatter(x=hrs, y=f["post_tru"], name="Gerçekte harcanan", mode="lines", line=dict(color="rgba(16,185,129,.35)", width=9)))
+        fig2.add_trace(go.Scatter(x=hrs, y=f["post_rep"], name="Sayacın bildirdiği", mode="lines+markers", line=dict(color=BLUE, width=2.4), marker=dict(size=5)))
+        fig2.update_layout(title="Günün saatlerine göre tüketim (saldırı sonrası ortalama gün) · mavi bant: gece, sarı bant: akşam piki",
+                           xaxis_title="saat", yaxis_title="kWh / saat", hovermode="x unified", legend=dict(orientation="h", y=-0.3))
+        pshow(fig2, 280)
 
     cL, cR = st.columns([1.15, 1])
     with cL:
         st.markdown("##### Ne olmuş?")
-        gap_kwh = max(float(tru_d[W:cut + 1].sum() - rep_d[W:cut + 1].sum()), 0.0)
-        st.markdown(_case_story(r.lab, rep_d[W:cut + 1].sum(), tru_d[W:cut + 1].sum()))
-        if flagged and not is_att_lab:
-            st.warning("Sistem bu sayaçta alarm verdi ama simülasyon etiketine göre saldırı yok: bu bir **yanlış alarm** örneği.")
+        st.markdown(f["story"])
+        if f["false_alarm"]:
+            st.warning("Sistem bu sayaçta alarm verdi ama simülasyon etiketine göre saldırı yok: bu bir **yanlış alarm** örneği (PoC sınırlaması).")
+        if f["missed"]:
+            st.warning("Bu sayaçta simülasyonda saldırı var ama sistem alarm **vermedi**: bu bir **kaçırılan vaka** örneği (PoC sınırlaması, 'Sınırlar & Dürüstlük' sekmesinde anlatılır).")
+        elif f["alarm"] and f["first_alarm"] is None:
+            st.caption("Bu sayaçta günlük kural düzeyinde tek bir işaret günü yok; karar, pencere genelindeki tüketim ve trafo enerji dengesinin birlikte değerlendirilmesinden çıkar.")
         st.markdown("##### Hangi kanıtlar var?")
-        for ln in _evidence_lines(x):
+        for ln in f["evidence"]:
             st.markdown(f"- {ln}")
         st.markdown("##### Önerilen eylem")
-        if score >= 50:
+        if f["missed"]:
+            st.markdown('<div class="decision">Sistem alarm vermedi; ancak bu vaka simülasyonda saldırı olarak işaretli. Gerçek sistemde bu tür vakalar için periyodik saha örneklemesi önerilir.</div>', unsafe_allow_html=True)
+        elif f["false_alarm"]:
+            st.markdown('<div class="decision">Saha ekibi göndermeden önce uzaktan doğrula (ağ logu temiz, tüketim düşüşü doğal olabilir).</div>', unsafe_allow_html=True)
+        elif score >= 50:
             st.markdown('<div class="decision alarm">Faturalandırmayı durdur, kaydı delil zincirine al ve saha ekibiyle sayacı yerinde kontrol et.</div>', unsafe_allow_html=True)
         elif score >= 20:
             st.markdown('<div class="decision">Uzaktan izlemeye devam et; skor yükselirse saha kontrolü planla.</div>', unsafe_allow_html=True)
         else:
             st.markdown('<div class="decision">İşlem gerekmiyor.</div>', unsafe_allow_html=True)
     with cR:
-        if is_att_lab and gap_kwh > 0:
-            st.markdown(card("Eksik raporlanan enerji", f"{gap_kwh:.0f} kWh", "bu pencerede, simülasyondan bilinen"), unsafe_allow_html=True)
-        st.markdown(card("Klasik model", f"%{r.p_bl * 100:.0f}", "saldırı olasılığı · yalnız tüketime bakar"), unsafe_allow_html=True)
-        st.markdown(card("MASS-Kalkan", f"%{r.p_mk * 100:.0f}", "saldırı olasılığı · tüketim + ağ logu + trafo dengesi"), unsafe_allow_html=True)
+        if f["is_att"] and f["gap"] > 1:
+            st.markdown(card("Eksik raporlanan enerji", f"{f['gap']:.0f} kWh", "saldırı başından beri, simülasyondan bilinen"), unsafe_allow_html=True)
+        elif f["is_att"]:
+            st.markdown(card("Eksik raporlanan enerji", "≈ 0 kWh", "günlük toplam aynı; fark saat dağılımında"), unsafe_allow_html=True)
+        st.markdown(card("Klasik model", f"%{r.p_bl * 100:.0f}", "ağaçların 'saldırı' oyu oranı · yalnız tüketime bakar"), unsafe_allow_html=True)
+        st.markdown(card("MASS-Kalkan", f"%{r.p_mk * 100:.0f}", "ağaçların 'saldırı' oyu oranı · tüketim + ağ logu + trafo dengesi"), unsafe_allow_html=True)
+        st.caption("Yüzde, 300 karar ağacının kaçının 'saldırı' dediğidir; kalibre edilmiş olasılık değildir. Bu canlı dünyada model, "
+                   "kendi eğitim verisinde puanlandığı için uçlara (%0 / %100) yakın çıkar. Gerçek başarı yalnızca çapraz doğrulamayla ölçülür ('Model & ROBUST' sekmesi).")
     if pos is not None:
         st.write("")
         if st.button("Bu haneye saha ekibi sevk et", type="primary", width="stretch", key=f"dlg_disp_{key_sfx}_{i}", disabled=score < 20):
             do_dispatch_house(m.meter_id, region, pos[0], pos[1], score, lab, f"Hane düzeyi risk {score}, bağlı olduğu {m.dtr_id} skoru {dtr_score}")
-    st.caption("Not: saldırı etiketi ve \"gerçekte harcanan\" çizgisi simülasyondan gelir. Gerçek sistemde bunlar bilinmez; sistem yalnızca "
+    st.caption("Not: saldırı etiketi, başlangıç günü ve \"gerçekte harcanan\" çizgisi simülasyondan gelir. Gerçek sistemde bunlar bilinmez; sistem yalnızca "
                "bildirilen tüketim, ağ logu ve trafo enerji dengesine bakarak karar verir.")
-
 
 
 def meter_detail(L, i, t):
