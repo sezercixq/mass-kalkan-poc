@@ -111,6 +111,40 @@ button[data-testid="stBaseButton-secondary"]:hover {border-color:#0052CC; color:
 .stTabs [data-baseweb="tab-list"] {gap:4px; border-bottom:1px solid #E2E8F0;}
 .stTabs [data-baseweb="tab"] {height:42px; padding:0 14px; color:#475569;}
 .stTabs [aria-selected="true"] {color:#0052CC;}
+
+/* ---- görsel cila ---- */
+.stApp {background:linear-gradient(180deg,#F1F5F9 0%,#FFFFFF 260px);}
+.hero {background:linear-gradient(120deg,#0B1B3F 0%,#0A3D91 55%,#0052CC 100%); border-radius:12px; padding:22px 28px 20px 28px;
+       color:#FFFFFF; box-shadow:0 8px 24px rgba(11,27,63,.22); margin-bottom:14px; position:relative; overflow:hidden;}
+.hero:after {content:""; position:absolute; right:-60px; top:-80px; width:300px; height:300px; border-radius:50%;
+             background:radial-gradient(circle,rgba(255,255,255,.14),rgba(255,255,255,0) 70%);}
+.hero .row {display:flex; justify-content:space-between; align-items:flex-start; gap:16px; position:relative; z-index:1;}
+.hero .brand {font-size:.74rem; letter-spacing:.14em; text-transform:uppercase; color:#93C5FD; font-weight:650;}
+.hero .ht {font-size:1.75rem; font-weight:700; line-height:1.2; letter-spacing:-.01em; margin-top:4px;}
+.hero .hs {font-size:.9rem; color:#CBD5E1; margin-top:6px; max-width:760px;}
+.hero .pill {display:inline-flex; align-items:center; gap:7px; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.25);
+             border-radius:999px; padding:5px 13px; font-size:.8rem; white-space:nowrap;}
+.hero .dot {width:8px; height:8px; border-radius:50%; background:#34D399; box-shadow:0 0 0 0 rgba(52,211,153,.7); animation:pulse 2s infinite;}
+@keyframes pulse {70% {box-shadow:0 0 0 8px rgba(52,211,153,0);} 100% {box-shadow:0 0 0 0 rgba(52,211,153,0);}}
+.hstats {display:grid; grid-template-columns:repeat(5,1fr); gap:12px; margin-top:18px; position:relative; z-index:1;}
+.hstat {background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.16); border-radius:10px; padding:10px 14px;}
+.hstat .v {font-size:1.55rem; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.2;}
+.hstat .v small {font-size:.8rem; font-weight:500; color:#BFDBFE; margin-left:4px;}
+.hstat .l {font-size:.72rem; color:#BFDBFE; text-transform:uppercase; letter-spacing:.06em; margin-top:2px;}
+.kpi {box-shadow:0 1px 2px rgba(15,23,42,.05); transition:box-shadow .15s, transform .15s; border-top:3px solid #0052CC;}
+.kpi.alert {border-top-color:#DC2626;}
+.kpi:hover {box-shadow:0 6px 16px rgba(15,23,42,.10); transform:translateY(-1px);}
+[data-testid="stMetric"], .feed, .decision, .infobar {box-shadow:0 1px 2px rgba(15,23,42,.04);}
+[role="tablist"] {background:#FFFFFF; border:1px solid #E2E8F0; border-radius:10px; padding:4px; gap:2px;
+                  box-shadow:0 1px 2px rgba(15,23,42,.04);}
+[role="tab"] {border-radius:7px; height:38px; font-weight:550; padding:0 14px;}
+[role="tab"][aria-selected="true"] {background:#EFF6FF; color:#0052CC;}
+[role="tablist"] > div:not([role="tab"]) {display:none;}
+[data-testid="stDataFrame"] {border-radius:8px; overflow:hidden;}
+.stButton button {font-weight:600; transition:box-shadow .15s;}
+.stButton button:hover {box-shadow:0 2px 8px rgba(0,82,204,.18);}
+.foot {text-align:center; color:#94A3B8; font-size:.78rem; padding:22px 0 8px 0; border-top:1px solid #E2E8F0; margin-top:28px;}
+@media (max-width:1100px) {.hstats {grid-template-columns:repeat(2,1fr);} .hero .ht {font-size:1.3rem;}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -312,9 +346,27 @@ S.setdefault("ledger", []); S.setdefault("runs", 0); S.setdefault("scn", SC[0][0
 S.setdefault("last_rows", ()); S.setdefault("dispatch", []); S.setdefault("geo_sel", None); S.setdefault("geo_last", ()); S.setdefault("house_sel", None); S.setdefault("house_last_tbl", ()); S.setdefault("house_last_map", ())
 
 # --------------------------------------------------------------------------- başlık
-st.markdown("""<div class="topbar"><div><div class="t">MASS-Kalkan | Siber-Fiziksel Enerji Veri Bütünlüğü Platformu</div>
-<div class="s">Mergen Ekibi · Ege Üniversitesi Siber Güvenlik MYO · Londra Akıllı Sayaç Veri Seti Doğrulaması</div></div>
-<div class="st">Durum: <b>Hazır</b></div></div>""", unsafe_allow_html=True)
+_M = read_json(OUT / "metrics.json") or {}
+_RM = read_json(OUT / "robust_metrics.json") or {}
+
+
+def _pct(x):
+    return f"%{x * 100:.1f}".replace(".", ",") if isinstance(x, (int, float)) else "—"
+
+
+_bl, _mk = _M.get("baseline", {}), _M.get("mass_kalkan", {})
+_stats = [(_pct(_bl.get("f1")) + " → " + _pct(_mk.get("f1")), "F1: yalnız tüketim → MASS-Kalkan"),
+          (_pct(_mk.get("fpr")), "Yanlış alarm oranı (FPR)"),
+          (_pct(_RM.get("model_B_arti_kural_fizik", {}).get("recall")), "Recall · ROBUST füzyon"),
+          ("800<small>sayaç</small>", "Gerçek Londra hanesi · 80 trafo"),
+          ("4<small>saldırı</small>", "FDIA vektörü · SHA-256 delil zinciri")]
+_cells = "".join(f'<div class="hstat"><div class="v">{v}</div><div class="l">{l}</div></div>' for v, l in _stats)
+st.markdown(f"""<div class="hero"><div class="row"><div>
+<div class="brand">Mergen Ekibi · Ege Üniversitesi Siber Güvenlik MYO</div>
+<div class="ht">MASS-Kalkan | Siber-Fiziksel Enerji Veri Bütünlüğü Platformu</div>
+<div class="hs">Akıllı sayaç verisine sahte veri enjeksiyonunu (FDIA) tüketim, ağ logu ve trafo enerji dengesiyle birlikte yakalar; delili değiştirilemez zincire yazar.</div>
+</div><div class="pill"><span class="dot"></span>Sistem hazır · Londra veri seti doğrulaması</div></div>
+<div class="hstats">{_cells}</div></div>""", unsafe_allow_html=True)
 
 tab_live, tab_geo, tab_lab, tab_model, tab_data, tab_for = st.tabs(
     ["Canlı İzleme & Risk Analizi", "Bölgesel Risk Haritası", "Saldırı Simülasyonu (Red Team)", "Model & ROBUST Kıyaslama",
@@ -1186,3 +1238,5 @@ with tab_for:
     if S.ledger and st.button("Oturum zincirinin son kaydını tahrif et (+25 kWh, test)"):
         S.ledger[-1]["fiziksel_kanit"]["enjekte_edilen_raporlanan_kwh"] += 25
         st.warning("Son kayıt değiştirildi. Bu sekmede oturum zincirini seçip doğrulayın.")
+
+st.markdown('<div class="foot">MASS-Kalkan PoC · Gerçek: Londra ev tüketimi, hava, resmî tatil · Sentetik: saldırılar, OSOS logu, trafo ölçümü, konumlar · Yenilikçi Fikirler Kampı 2026</div>', unsafe_allow_html=True)
