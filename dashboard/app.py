@@ -510,6 +510,7 @@ st.markdown("""<div class="pcs">
 <div class="pc"><div class="pt">KANIT</div><div class="pd">800 gerçek Londra hanesinde F1 %71,9 → %97,4, yanlış alarm %0. Saldırılar ve loglar sentetiktir; zayıf noktalarımız açıkça belirtilmiştir.</div></div>
 </div>""", unsafe_allow_html=True)
 
+STORY_SEC = [60, 40, 60, 40, 40, 30]          # önerilen süre (sn); toplam ≈ 4,5 dk
 STORY = [
     ("📡 Canlı İzleme & Risk Analizi", "Sorun ve ilk izlenim", "800 gerçek ev, 15 gün. **Başlat**'a basın: sistem alarmı gün gün veriyor, karantinaya alınan kayıp kartlarda birikiyor. Sayacı seçince mavi (bildirilen) ile yeşil (gerçek) çizgi ayrışıyor."),
     ("🗺️ Bölgesel Risk Haritası", "Alarmdan sahaya", "80 trafo risk skoruyla haritada. Kritik bir trafoyu seçin, **Saha ekibi sevk et**'e basın: alarm iş emrine dönüşüyor. (Konumlar simüle.)"),
@@ -533,7 +534,7 @@ if DEMO:
     _i = min(max(S0.story, 0), len(STORY) - 1)
     _tab, _ttl, _txt = STORY[_i]
     with dm_c1:
-        st.markdown(f'<div class="story"><div class="sn">SUNUM ADIMI {_i + 1} / {len(STORY)}</div>'
+        st.markdown(f'<div class="story"><div class="sn">SUNUM ADIMI {_i + 1} / {len(STORY)} · önerilen süre ~{STORY_SEC[_i]} sn · toplam ~{sum(STORY_SEC) / 60:.1f} dk</div>'
                     f'<div class="st1">{_ttl}</div><div class="st2">Şimdi <b>{_tab}</b> sekmesine geçin.</div></div>', unsafe_allow_html=True)
         st.markdown(_txt)
         b1, b2, _ = st.columns([1.2, 1.2, 3])
@@ -983,6 +984,23 @@ with tab_live:
         with left:
             i_sel = S.sel if S.sel is not None else (int(vis.iloc[0].i) if len(vis) else int(ldf.p_mk.idxmax()))
             meter_detail(L, i_sel, t)
+        with st.expander("🎯 Örnek vaka galerisi: her saldırı türünden bir ev (sunum için hızlı yol)"):
+            st.caption("Bir düğmeye basın: o evin grafiği, açıklaması ve kanıtı açılır. Sonda sistemin hata yaptığı iki örnek de var; dürüstlük için bilerek eklendi.")
+            _ex = []
+            for _lab, _nm in [("TARIFF_TIME_SHIFT", "Tarife kaydırma"), ("OPTICAL_PORT_TAMPER", "Optik port"), ("OSOS_PACKET_REPLAY", "Paket tekrarı"), ("SKTT_3000_EVASION", "SKTT limit")]:
+                _c = ldf[(ldf.lab == _lab) & (ldf.p_mk >= .5) & (ldf.ev <= t)]
+                if len(_c):
+                    _ex.append((_nm, int(_c.sort_values("p_mk", ascending=False).iloc[0].i)))
+            _c = ldf[(ldf.lab == "SKTT_3000_EVASION") & (ldf.p_mk < .5)]
+            if len(_c):
+                _ex.append(("Kaçırılan vaka", int(_c.sort_values("p_mk").iloc[-1].i)))
+            _c = ldf[(ldf.lab == "NORMAL") & (ldf.p_mk >= .5)]
+            if len(_c):
+                _ex.append(("Yanlış alarm", int(_c.sort_values("p_mk").iloc[-1].i)))
+            _gc = st.columns(max(len(_ex), 1))
+            for _k, (_nm, _ii) in enumerate(_ex):
+                if _gc[_k].button(_nm, key=f"gal_{_k}", width="stretch"):
+                    case_dialog(_ii, t, key_sfx="gal")
         if len(mk):
             with st.expander(f"Tüm MASS-Kalkan alarmları ({len(mk)})"):
                 tab = pd.DataFrame({"_i": mk.i.values.astype(int), "Gün": [str(days_all[W + int(e)].date()) for e in mk.ev], "Sayaç": mk.Sayaç.values,
