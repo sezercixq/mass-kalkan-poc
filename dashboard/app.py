@@ -518,7 +518,7 @@ STORY = [
     ("📡 Canlı İzleme & Risk Analizi", "Sorun ve ilk izlenim", "800 gerçek ev, 15 gün. **Başlat**'a basın: sistem alarmı gün gün veriyor, karantinaya alınan kayıp kartlarda birikiyor. Sayacı seçince mavi (bildirilen) ile yeşil (gerçek) çizgi ayrışıyor."),
     ("🗺️ Bölgesel Risk Haritası", "Alarmdan sahaya", "80 trafo risk skoruyla haritada. Kritik bir trafoyu seçin, **Saha ekibi sevk et**'e basın: alarm iş emrine dönüşüyor. (Konumlar simüle.)"),
     ("⚔️ Saldırı Simülasyonu (Red Team)", "Canlı saldırı anı", "**⚡ Canlı saldırı başlat**'a basın. Saldırı enjekte edilir, sistem yakalar, delil zincire mühürlenir. Sağdaki grafik kararın hangi kanıta dayandığını gösterir."),
-    ("🧪 Model & ROBUST Kıyaslama", "Sayılarla kanıt", "Sadece tüketime bakan model F1 %71,9, MASS-Kalkan %97,4. Sayılar DTR-gruplu 5 katlı çapraz doğrulamadan gelir."),
+    ("🧪 Model & ROBUST Kıyaslama", "Sayılarla kanıt", "Yalnız sayacın tüketim verisine (günlük toplam + saatlik dağılım) bakan model F1 %71,9, MASS-Kalkan %97,4. Sayılar DTR-gruplu 5 katlı çapraz doğrulamadan gelir."),
     ("🔐 Adli Bilişim Kayıtları", "Değiştirilemez delil", "**SHA-256 zincirini doğrula**, sonra **tahrifat testi** ile tek bir kWh değişikliğinin yakalandığını gösterin."),
     ("⚖️ Sınırlar & Dürüstlük", "Dürüst kapanış", "Neyin gerçek, neyin sentetik olduğunu ve zayıf noktamızı (SKTT, küçük ölçekleme) söyleyin. Sonraki adım: dağıtım şirketi verisiyle pilot."),
 ]
@@ -740,8 +740,12 @@ def case_dialog(i, t, region=None, pos=None, dtr_score=None, key_sfx="x"):
             st.markdown(card("Eksik raporlanan enerji", f"{f['gap']:.0f} kWh", "saldırı başından beri, simülasyondan bilinen"), unsafe_allow_html=True)
         elif f["is_att"]:
             st.markdown(card("Eksik raporlanan enerji", "≈ 0 kWh", "günlük toplam aynı; fark saat dağılımında"), unsafe_allow_html=True)
-        st.markdown(card("Klasik model", f"%{r.p_bl * 100:.0f}", "ağaçların 'saldırı' oyu oranı · yalnız tüketime bakar"), unsafe_allow_html=True)
+        st.markdown(card("Klasik model", f"%{r.p_bl * 100:.0f}", "ağaçların 'saldırı' oyu oranı · yalnız sayacın tüketimine (günlük toplam + saatlik dağılım) bakar"), unsafe_allow_html=True)
         st.markdown(card("MASS-Kalkan", f"%{r.p_mk * 100:.0f}", "ağaçların 'saldırı' oyu oranı · tüketim + ağ logu + trafo dengesi"), unsafe_allow_html=True)
+        if f["label"] == "TARIFF_TIME_SHIFT":
+            st.caption("Günlük toplam aynı olsa da klasik model de bu saldırıyı yakalar: yalnız toplama değil **saatlik dağılıma** (akşam/gece payı) bakar. "
+                       "Çapraz doğrulamada klasik modelin tarife kaydırma recall'u %100'dür; bu vektörde ağ logu ve trafo dengesi ek fayda sağlamaz, "
+                       "farkı SKTT ve paket tekrarında yaratır.")
         st.caption("Yüzde, 300 karar ağacının kaçının 'saldırı' dediğidir; kalibre edilmiş olasılık değildir. Bu canlı dünyada model, "
                    "kendi eğitim verisinde puanlandığı için uçlara (%0 / %100) yakın çıkar. Gerçek başarı yalnızca çapraz doğrulamayla ölçülür ('Model & ROBUST' sekmesi).")
     if pos is not None:
@@ -911,7 +915,7 @@ with tab_live:
         k = st.columns(4)
         k[0].markdown(card("İzlenen Sayaç", "800", "gerçek Londra evi · 80 trafo"), unsafe_allow_html=True)
         k[1].markdown(card("MASS-Kalkan Karantina", f"{len(mk)}", "karantinaya alınan sayaç", alert=len(mk) > 0), unsafe_allow_html=True)
-        k[2].markdown(card("Klasik Model Alarmı", f"{len(bl)}", "yalnızca tüketime bakar"), unsafe_allow_html=True)
+        k[2].markdown(card("Klasik Model Alarmı", f"{len(bl)}", "yalnız sayaç tüketimine (toplam + saatlik dağılım) bakar"), unsafe_allow_html=True)
         k[3].markdown(card("Yanlış Alarm Oranı", f"%{(fpr_rb or 0.0014) * 100:.1f}",
                            f"ROBUST çapraz doğrulama · canlıda {fp_mk} (eğitim içi)"), unsafe_allow_html=True)
         st.write("")
@@ -1310,7 +1314,7 @@ with tab_lab:
             _note = (f"Bu saldırı türünde çapraz doğrulama recall'u: klasik %{_pv['baseline'] * 100:.0f} → MASS-Kalkan %{_pv['mass_kalkan'] * 100:.0f}."
                      if isinstance(_pv, dict) else "Dikey çizgi karar eşiğidir (%50). Bu bir tek sayaç örneğidir, başarım ölçümü değildir.")
             st.markdown('<div class="cmp"><div class="ct">Yan yana: aynı sayaç, iki model</div>'
-                        + _cmp("Klasik (yalnız tüketim)", res["p_b"], "b") + _cmp("MASS-Kalkan", res["p_h"], "h")
+                        + _cmp("Klasik (yalnız sayaç tüketimi)", res["p_b"], "b") + _cmp("MASS-Kalkan", res["p_h"], "h")
                         + f'<div class="cn">{_note}</div></div>', unsafe_allow_html=True)
             st.write("")
             if key_r == "CYBER_ONLY":

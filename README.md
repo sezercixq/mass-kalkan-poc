@@ -79,7 +79,7 @@ Kısaca: ev = `meter_id` + `h00…h23` + `tariff`; hava durumu = `temp_min` + `t
 
 | Model | Precision | Recall | F1 | False Positive Rate |
 |---|---|---|---|---|
-| A · Sadece tüketim (baseline) | %75,3 | %68,8 | %71,9 | %2,5 |
+| A · Sadece sayaç tüketimi: günlük toplam + saatlik dağılım (baseline) | %75,3 | %68,8 | %71,9 | %2,5 |
 | B · MASS-Kalkan (tüketim + hava/tatil + OSOS + DTR) | **%100,0** | **%95,0** | **%97,4** | **%0,0** |
 | (ablasyon) B, hava/tatil özellikleri olmadan | %100,0 | %96,2 | %98,1 | %0,0 |
 

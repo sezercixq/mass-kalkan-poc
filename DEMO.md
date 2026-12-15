@@ -11,7 +11,7 @@ Sunum bilgisayarında internet güvenilir değilse **mutlaka çevrimdışı dene
 | 2 | Canlı İzleme | En üstteki sayacı seçin, grafiği gösterin | "Mavi bildirilen, yeşil gerçek tüketim; kırmızı noktalar yakalanan sahtecilik." |
 | 3 | Saldırı Simülasyonu | Sekme hazır SKTT sonucuyla açılır; kartlardan başka senaryo seçip *Senaryoyu Uygula*; sonra **Meşru Tatil** kontrolü | "Saldırıyı yakalıyor, masum tatilde alarm vermiyor." |
 | 4 | Bölgesel Risk Haritası | Kritik trafoyu seçin → *Saha ekibi sevk et* | "Alarm doğrudan iş emrine dönüşüyor." |
-| 5 | Model & ROBUST | Tabloyu gösterin | "Sadece tüketim F1 %71 → MASS-Kalkan %97; yanlış alarm %0." |
+| 5 | Model & ROBUST | Tabloyu gösterin | "Yalnız sayaç tüketimi (toplam + saatlik dağılım) F1 %71 → MASS-Kalkan %97; yanlış alarm %0." |
 | 6 | Adli Bilişim | oturum zincirini doğrulayın, sonra *tahrif et (test)* düğmesiyle ihlali yakalatın | "Delil SHA-256 zinciriyle değiştirilemez." |
 | 7 | Sınırlar & Dürüstlük | Kısaca gösterin | "Neyin gerçek, neyin tasarlanmış olduğunu ve zayıf noktamızı biliyoruz; sonraki adım pilot veri." |
 
