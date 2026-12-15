@@ -21,3 +21,4 @@ Sunum bilgisayarında internet güvenilir değilse **mutlaka çevrimdışı dene
 
 **Ek:** Canlı İzleme sekmesindeki *Ölçek ve etki hesaplayıcı* "kaç TL kazandırır?" sorusu için; sonuç ölçüm değil, varsayımlara dayalı tahmindir. Red Team sekmesindeki *Neden bu karar?* grafiği açıklanabilirlik sorusuna cevaptır.
 
+**Görsel referans:** panelin her sekmesinin ve ayrıntı pencerelerinin güncel ekran görüntüleri README'deki "Ekran görüntüleri" bölümünde (`docs/ekran_goruntuleri/`).

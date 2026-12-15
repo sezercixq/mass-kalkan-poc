@@ -1357,6 +1357,7 @@ with tab_lab:
             fig.update_yaxes(title_text="kWh / gün", secondary_y=False, gridcolor=GRID)
             fig.update_yaxes(title_text="°C", secondary_y=True, showgrid=False)
             fig.update_xaxes(gridcolor=GRID)
+            tr_date_axis(fig, days, every=4)
             fig.update_layout(title="Günlük tüketim: beklenen, gerçek fiziksel ve raporlanan")
             pshow(fig, 390)
             first = np.where(manip[W:])[0]

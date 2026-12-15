@@ -24,8 +24,28 @@ Mergen Takımı · Ege Üniversitesi Siber Güvenlik MYO · Aydem & Gediz Perake
 
 3 dakikalık pitch metni, iş modeli ve 11 jüri sorusu için bkz. [docs/SUNUM.md](docs/SUNUM.md).
 
-![Canlı izleme](docs/once_sonra/sonra_0.png)
-![Model kıyaslama](docs/once_sonra/sonra_3.png)
+### Ekran görüntüleri
+Hepsi `streamlit run dashboard/app.py` ile alınmış güncel paneldir (konumlar, saldırılar ve loglar simülasyondur; internet yokken harita düz zemine geçer).
+
+| | |
+|---|---|
+| ![Canlı izleme](docs/ekran_goruntuleri/01_canli_izleme.png) | ![Bölgesel harita](docs/ekran_goruntuleri/02_bolgesel_harita.png) |
+| **1 · Canlı izleme:** kurum logoları, ana metrikler (çapraz doğrulama), 15 günlük gerçek Londra penceresi, karantina ve telafi edilen kayıp | **2 · Bölgesel risk haritası:** 80 trafonun risk skoru, bileşen tablosu ve tek tıkla saha ekibi sevki (konumlar simüle) |
+| ![Saldırı simülasyonu](docs/ekran_goruntuleri/03_saldiri_simulasyonu.png) | ![Model kıyaslama](docs/ekran_goruntuleri/04_model_kiyaslama.png) |
+| **3 · Saldırı simülasyonu (Red Team):** aynı sayaçta klasik model ve MASS-Kalkan yan yana, "Neden bu karar?" kanıt grafiği | **4 · Model ve ROBUST kıyaslama:** precision/recall/F1, vektör bazında yakalama (DTR-gruplu 5 katlı çapraz doğrulama) |
+| ![Veri seti sözlüğü](docs/ekran_goruntuleri/05_veri_seti.png) | ![Adli bilişim](docs/ekran_goruntuleri/06_adli_bilisim.png) |
+| **5 · Veri seti sözlüğü:** hangi sütun gerçek, hangisi sentetik; evin tüketimi günlük dilde | **6 · Adli bilişim:** SHA-256 delil zinciri, doğrulama ve tahrifat testi |
+| ![Sınırlar ve dürüstlük](docs/ekran_goruntuleri/07_sinirlar.png) | ![Demo modu](docs/ekran_goruntuleri/08_demo_modu.png) |
+| **7 · Sınırlar ve dürüstlük:** gerçek/simüle ayrımı, %100 değerlerinin anlamı, zayıf noktalar | **Demo modu:** büyük yazı, adım adım sunum rehberi ve önerilen süreler |
+
+**Hane / sayaç ayrıntı penceresi** (alarm listesinden, haritadan veya örnek vaka galerisinden açılır): ne olmuş, hangi kanıt var, gerçekte ne kadar enerji gizlenmiş. Sistemin hata yaptığı vakalar da bilerek gösterilir.
+
+| | |
+|---|---|
+| ![Örnek vaka galerisi](docs/ekran_goruntuleri/09_vaka_galerisi.png) | ![Alarm listesi](docs/ekran_goruntuleri/10_alarm_listesi.png) |
+| **Örnek vaka galerisi:** her saldırı türünden bir ev, ayrıca kaçırılan vaka ve yanlış alarm örneği | **Alarm listesi:** vektör, olasılık ve trafoya göre filtre; satırı işaretleyince ayrıntı penceresi açılır |
+| ![Tarife kaydırma vakası](docs/ekran_goruntuleri/11_vaka_tarife_kaydirma.png) | ![Kaçırılan vaka](docs/ekran_goruntuleri/12_vaka_kacirilan.png) |
+| **Tarife kaydırma:** günlük toplam aynı, fark 24 saatlik dağılımda (akşam payı azalır, gece payı artar) | **Kaçırılan vaka (SKTT):** sistem alarm vermedi; PoC sınırlaması açıkça belirtilir |
 
 Sunum akışı: [DEMO.md](DEMO.md). Sunumdan önce hızlı kontrol: `python tests/smoke_test.py` (panel hatasız açılıyor mu, rakamlar README ile tutarlı mı, delil zinciri bütün mü).
 
