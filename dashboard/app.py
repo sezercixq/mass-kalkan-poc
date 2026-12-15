@@ -222,7 +222,7 @@ button[disabled], button[data-testid="stBaseButton-primary"][disabled] {backgrou
 .cmp .cn {font-size:.78rem; color:#64748B; margin-top:4px;}
 .logos {display:flex; align-items:center; gap:20px; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:10px; padding:10px 18px; margin:0 0 10px 0;}
 .logos .lt {font-size:.72rem; font-weight:700; letter-spacing:.1em; color:#64748B; text-transform:uppercase; white-space:nowrap;}
-.logos .lrow {display:flex; align-items:center; gap:34px; flex:1; justify-content:flex-end; flex-wrap:wrap;}
+.logos .lrow {display:flex; align-items:center; gap:44px; flex:1; justify-content:center; flex-wrap:wrap;}
 .logos .lg {height:56px; display:flex; align-items:center;}
 .logos img {height:56px !important; width:auto !important; max-width:200px; object-fit:contain; display:block;}
 @keyframes popIn {from {opacity:0; transform:translateY(14px) scale(.97);} to {opacity:1; transform:none;}}
@@ -307,7 +307,7 @@ MAP_NOTE = ("Çevrimdışı mod: sokak haritası yüklenemedi, noktalar ve kapsa
 
 # --------------------------------------------------------------------------- kurum logoları (assets/logos; dosya yoksa şerit hiç görünmez)
 LOGO_DIR = ROOT / "assets" / "logos"
-LOGOS = [("ege", "Ege Üniversitesi"), ("aydem", "Aydem Perakendecilik"), ("gediz", "Gediz Perakendecilik")]
+LOGOS = [("ege", "Ege Üniversitesi"), ("aydem", "Aydem Perakendecilik"), ("gediz", "Gediz Perakendecilik"), ("egeteknopark", "Ege Teknopark")]
 _MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".svg": "image/svg+xml", ".webp": "image/webp"}
 
 
@@ -321,7 +321,7 @@ def logo_strip_html():
             items.append(f'<div class="lg"><img src="data:{_MIME[f.suffix.lower()]};base64,{b64}" alt="{name}" title="{name}"></div>')
     if not items:
         return ""
-    return ('<div class="logos"><div class="lt">Proje paydaşları</div><div class="lrow">' + "".join(items) + '</div></div>')
+    return ('<div class="logos"><div class="lrow">' + "".join(items) + '</div></div>')
 
 
 # --------------------------------------------------------------------------- önbellek
@@ -495,6 +495,9 @@ _stats = [(_pct(_bl.get("f1")) + " → " + _pct(_mk.get("f1")), "F1: yalnız tü
           ("800<small>sayaç</small>", "Gerçek Londra hanesi · 80 trafo"),
           ("4<small>saldırı</small>", "FDIA vektörü · SHA-256 delil zinciri")]
 _cells = "".join(f'<div class="hstat"><div class="v">{v}</div><div class="l">{l}</div></div>' for v, l in _stats)
+_lg = logo_strip_html()
+if _lg:
+    st.markdown(_lg, unsafe_allow_html=True)
 st.markdown(f"""<div class="hero"><div class="row"><div class="logo"><svg viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg" aria-label="MASS-Kalkan logo"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#60A5FA"/><stop offset="1" stop-color="#0052CC"/></linearGradient></defs><path d="M32 4 56 13v18c0 15-10 25-24 29C18 56 8 46 8 31V13z" fill="url(#lg)" stroke="#BFDBFE" stroke-width="2"/><path d="M35 14 21 35h9l-3 15 16-23h-10z" fill="#FFFFFF"/></svg></div><div style="flex:1">
 <div class="brand">Mergen Ekibi · Ege Üniversitesi Siber Güvenlik MYO</div>
 <div class="ht">MASS-Kalkan | Siber-Fiziksel Enerji Veri Bütünlüğü Platformu</div>
@@ -519,16 +522,13 @@ STORY = [
     ("🔐 Adli Bilişim Kayıtları", "Değiştirilemez delil", "**SHA-256 zincirini doğrula**, sonra **tahrifat testi** ile tek bir kWh değişikliğinin yakalandığını gösterin."),
     ("⚖️ Sınırlar & Dürüstlük", "Dürüst kapanış", "Neyin gerçek, neyin sentetik olduğunu ve zayıf noktamızı (SKTT, küçük ölçekleme) söyleyin. Sonraki adım: dağıtım şirketi verisiyle pilot."),
 ]
-_lg = logo_strip_html()
-if _lg:
-    st.markdown(_lg, unsafe_allow_html=True)
 S0 = st.session_state
 S0.setdefault("story", 0)
 dm_c1, dm_c2 = st.columns([5, 1.3])
 with dm_c2:
     DEMO = st.toggle("🎤 Demo modu", key="demo_mode", help="Büyük yazı ve adım adım sunum rehberi")
 if DEMO:
-    st.markdown("<style>.hstats,.hs,.pcs,.pill,.logos{display:none !important}.hero{padding:14px 24px}.hero .ht{font-size:1.55rem}"
+    st.markdown("<style>.hstats,.hs,.pcs,.pill{display:none !important}.hero{padding:14px 24px}.hero .ht{font-size:1.55rem}"
                 ".kpi .vl{font-size:2.3rem !important}.kpi .sb,.kpi .lb{font-size:.92rem !important}"
                 "[data-testid='stMarkdownContainer'] p, [data-testid='stMarkdownContainer'] li{font-size:1.05rem}</style>", unsafe_allow_html=True)
     _i = min(max(S0.story, 0), len(STORY) - 1)

@@ -12,3 +12,5 @@ Dosyalar yerel okunur ve sayfaya gömülür, internet gerekmez. Logoları kendi 
 ## Kaynak
 Dosyalar kurumların resmî sitelerinden alınmıştır (ege.edu.tr, aydemperakende.com.tr, gedizperakende.com.tr). Logolar ilgili kurumlara aittir; bu projede yalnızca paydaş/bağlam göstermek için kullanılır, bir ortaklık veya onay anlamına gelmez.
 Dosya adları: `ege.png`, `aydem.png`, `gediz.png`.
+
+egeteknopark.png: Ege Teknopark resmi sitesinden (egeteknopark.com.tr, marka dosyası "logo-primary"), 600 px'e küçültüldü. Ortaklık/onay iması taşımaz.
