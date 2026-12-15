@@ -22,6 +22,8 @@ Mergen Takımı · Ege Üniversitesi Siber Güvenlik MYO · Aydem & Gediz Perake
 | Adli Bilişim Kayıtları | SHA-256 delil zinciri, doğrulama, tahrifat testi |
 | Sınırlar & Dürüstlük | Neyin gerçek/sentetik olduğu ve sonuçların zayıf noktaları |
 
+**Sahne için:** `Demo modu` içindeki **"60 Saniyelik Kasa Demo (Sabit Senaryo)"** düğmesi her seferinde aynı vakayı (paket tekrarı, tohum 2026) çalıştırır: saldırı → alarm, karantina ve saha iş emri → SHA-256 mühür ve zincir doğrulaması. 3 dakikalık pitch metni, iş modeli ve 11 jüri sorusu için bkz. [docs/SUNUM.md](docs/SUNUM.md).
+
 ![Canlı izleme](docs/once_sonra/sonra_0.png)
 ![Model kıyaslama](docs/once_sonra/sonra_3.png)
 

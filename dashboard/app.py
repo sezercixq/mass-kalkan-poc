@@ -498,6 +498,8 @@ _cells = "".join(f'<div class="hstat"><div class="v">{v}</div><div class="l">{l}
 _lg = logo_strip_html()
 if _lg:
     st.markdown(_lg, unsafe_allow_html=True)
+    st.markdown('<div style="color:#64748B;font-size:11px;text-align:center;margin:-4px 0 8px 0">'
+                'Hedef Ekosistem ve Saha Uygulama Senaryosu · Resmî kurumsal ortaklık beyanı içermez.</div>', unsafe_allow_html=True)
 st.markdown(f"""<div class="hero"><div class="row"><div class="logo"><svg viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg" aria-label="MASS-Kalkan logo"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#60A5FA"/><stop offset="1" stop-color="#0052CC"/></linearGradient></defs><path d="M32 4 56 13v18c0 15-10 25-24 29C18 56 8 46 8 31V13z" fill="url(#lg)" stroke="#BFDBFE" stroke-width="2"/><path d="M35 14 21 35h9l-3 15 16-23h-10z" fill="#FFFFFF"/></svg></div><div style="flex:1">
 <div class="brand">Mergen Ekibi · Ege Üniversitesi Siber Güvenlik MYO</div>
 <div class="ht">MASS-Kalkan | Siber-Fiziksel Enerji Veri Bütünlüğü Platformu</div>
@@ -544,6 +546,10 @@ if DEMO:
         if b2.button("İleri ▶", disabled=_i == len(STORY) - 1, key="story_next", type="primary"):
             S0.story = _i + 1
             st.rerun()
+        st.button("🛡️ 60 Saniyelik Kasa Demo (Sabit Senaryo)", key="vault_btn", width="stretch",
+                  help="Önceden sabitlenmiş tek vaka: saldırı → tespit ve saha sevki → SHA-256 delil mühürü. Rastgelelik yok, her seferinde aynı sonuç.",
+                  on_click=lambda: S0.update(vault_on=True, vault_n=S0.get("vault_n", 0) + 1))
+vault_box = st.container()
 
 tab_live, tab_geo, tab_lab, tab_model, tab_data, tab_for, tab_lim = st.tabs(
     ["📡  Canlı İzleme & Risk Analizi", "🗺️  Bölgesel Risk Haritası", "⚔️  Saldırı Simülasyonu (Red Team)", "🧪  Model & ROBUST Kıyaslama",
@@ -754,6 +760,84 @@ def case_dialog(i, t, region=None, pos=None, dtr_score=None, key_sfx="x"):
             do_dispatch_house(m.meter_id, region, pos[0], pos[1], score, lab, f"Hane düzeyi risk {score}, bağlı olduğu {m.dtr_id} skoru {dtr_score}")
     st.caption("Not: saldırı etiketi, başlangıç günü ve \"gerçekte harcanan\" çizgisi simülasyondan gelir. Gerçek sistemde bunlar bilinmez; sistem yalnızca "
                "bildirilen tüketim, ağ logu ve trafo enerji dengesine bakarak karar verir.")
+
+
+VAULT_METER, VAULT_SEED, VAULT_KEY = 520, 2026, "OSOS_PACKET_REPLAY"      # sabit vaka: aynı sayaç, aynı tohum, her seferinde aynı sonuç
+
+
+def vault_demo():
+    """60 sn kasa demo: sabit vaka üzerinden saldırı enjeksiyonu → tespit + karantina + saha sevki → SHA-256 mühür ve zincir doğrulaması.
+    Sayılar canlı kodla hesaplanır (model, öznitelik çıkarımı, vault.seal, verifier.verify_chain); metin sabittir."""
+    i = VAULT_METER
+    with st.container(border=True):
+        h1, h2 = st.columns([5, 1])
+        h1.markdown("#### 🛡️ 60 Saniyelik Kasa Demo · sabit senaryo")
+        if h2.button("Kapat", key="vault_close"):
+            S.vault_on = False
+            st.rerun()
+        st.caption(f"Sabit vaka: mesken sayaç, paket tekrarı (replay), tohum {VAULT_SEED}. Rastgele seçim yok; her çalıştırmada aynı sonuç çıkar. Veri simülasyondur.")
+        slot = st.empty()
+        with slot.status("Senaryo çalışıyor...", expanded=True) as stt:
+            st.write("**1/3 Saldırı enjeksiyonu:** sayacın geçmiş düşük tüketimli paketleri tekrar gönderiliyor (bellekteki kopya)")
+            w = gen.copy_world(clean)
+            sim.inject_attack(w, i, VAULT_KEY, np.random.default_rng(VAULT_SEED))
+            w["dtr"] = gen.build_dtr(w)
+            time.sleep(0.6)
+            st.write("**2/3 Tespit:** tüketim + OSOS ağ logu + trafo enerji dengesi çıkarılıyor, iki model karar veriyor")
+            X = eng.extract_features(w)
+            xi = X.iloc[[i]]
+            p_h = float(models["hybrid"].predict_proba(xi[eng.HYBRID_FEATURES])[0, 1])
+            p_b = float(models["baseline"].predict_proba(xi[eng.CONS_FEATURES])[0, 1])
+            time.sleep(0.6)
+            detected = p_h >= 0.5
+            m = w["meters"].iloc[i]
+            hp = house_pos(w["meters"].dtr_idx.values)[i]
+            region = REG[int(m.dtr_idx) // 10][0]
+            rep_k, tru_k = float(w["reported"][i][W:].sum()), float(w["true"][i][W:].sum())
+            if detected:
+                st.write("**3/3 Delil mühürü:** vaka SHA-256 zincirine yazılıyor, zincir baştan sona doğrulanıyor")
+                pipe = verifier.load_ledger(OUT)
+                prev = pipe[-1]["butunluk_imzasi_sha256"] if pipe else vault.GENESIS
+                x = xi.iloc[0]
+                vec = eng.infer_vector(x)
+                body = vault.build_case_body(w, i, x, vec, p_h, f"KASA_{S.get('vault_n', 1):04d}", VAULT_KEY)
+                rec = vault.seal(body, prev)
+                ok, _, msg = verifier.verify_chain(pipe + [rec])
+                time.sleep(0.6)
+            stt.update(label="Senaryo tamamlandı", state="complete", expanded=False)
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            st.markdown("##### 1 · Saldırı")
+            st.markdown(f"**{m.meter_id}** · {m.dtr_id} · {region}  \nPaket tekrarı: sayaç eski, düşük tüketimli kayıtları yeniden gönderdi.  \n"
+                        f"Gerçek tüketim **{tru_k:.0f} kWh**, merkeze bildirilen **{rep_k:.0f} kWh** (**{max(tru_k - rep_k, 0):.0f} kWh** eksik).")
+        with c2:
+            st.markdown("##### 2 · Tespit ve sevk")
+            st.markdown(card("MASS-Kalkan", f"%{p_h * 100:.0f}", "tüketim + ağ logu + trafo dengesi"), unsafe_allow_html=True)
+            st.markdown(card("Klasik model", f"%{p_b * 100:.0f}", "yalnız sayaç tüketimi"), unsafe_allow_html=True)
+            if detected:
+                st.success(f"Alarm. {max(tru_k - rep_k, 0):.0f} kWh'lık kayıt faturalandırmadan karantinaya alındı.")
+                if not any(d["Hedef"] == m.meter_id for d in S.dispatch):
+                    S.dispatch.append({"İş emri": f"IE-{len(S.dispatch) + 1:04d}", "Zaman": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M:%S"),
+                                       "Hedef": m.meter_id, "Bölge": region, "Konum (simüle)": f"{hp[0]:.5f}, {hp[1]:.5f}", "Skor": int(round(p_h * 100)),
+                                       "Öncelik": "ALARM", "Gerekçe": f"Kasa demo: paket tekrarı, trafo {m.dtr_id}", "Durum": "Sevk edildi"})
+                st.info(f"Saha ekibi iş emri açıldı: {m.meter_id}, konum (simüle) {hp[0]:.4f}, {hp[1]:.4f}.")
+            else:
+                st.error("Bu sabit vakada alarm üretilmedi (PoC sınırlaması). Sabit vaka değişmemişse modeli yeniden eğitmiş olabilirsiniz.")
+        with c3:
+            st.markdown("##### 3 · Delil mühürü")
+            if detected:
+                st.markdown(card("Zincir durumu", "ZİNCİR BÜTÜN" if ok else "ZİNCİR BOZUK", msg, alert=not ok), unsafe_allow_html=True)
+                st.markdown(card("Yeni kaydın SHA-256 özeti", rec["butunluk_imzasi_sha256"][:16] + "…", f"önceki: {rec['onceki_kayit_hash'][:10]}…"), unsafe_allow_html=True)
+                if rec["vaka_no"] not in [r["vaka_no"] for r in S.ledger]:
+                    S.ledger.append(vault.seal(body, S.ledger[-1]["butunluk_imzasi_sha256"] if S.ledger else vault.GENESIS))
+            else:
+                st.info("Alarm yok, delil paketi oluşturulmadı.")
+        st.caption("Not: mühür, depodaki karantina zincirinin sonuna bellekte eklenir ve zincirin tamamı gerçek doğrulama koduyla denetlenir; dosyalara yazılmaz.")
+
+
+with vault_box:
+    if S.get("vault_on"):
+        vault_demo()
 
 
 def meter_detail(L, i, t):
@@ -1714,6 +1798,10 @@ with tab_for:
 # =========================================================================== 6) SINIRLAR & DÜRÜSTLÜK
 with tab_lim:
     st.caption("Bu bir proof-of-concept'tir. Neyin gerçek, neyin tasarlanmış olduğunu ve sonuçların nerede zayıfladığını açıkça gösteriyoruz.")
+    st.info("**Gerçek ve simüle ayrımı:** Tüketim, sıcaklık ve tatil verileri gerçek açık kaynak Londra veri setinden; saldırı senaryoları, OSOS logları, "
+            "trafo ölçümleri ve harita konumları ise PoC simülasyon katmanından gelir. Canlı sekmedeki %100 değerleri karar ağacı oyu oranıdır; "
+            f"resmî model başarımımız 5 katlı trafo-gruplu çapraz doğrulamadan gelen {_pct(_mk.get('f1'))} F1 (ROBUST {_pct(_RM.get("model_B_arti_kural_fizik", {}).get("f1"))}) ve "
+            f"{_pct(_mk.get('fpr'))} yanlış alarm oranıdır (ROBUST: {_pct(_RM.get("model_B_arti_kural_fizik", {}).get("fpr"))}).")
     _sk = (_M.get("per_vector_recall", {}) or {}).get("SKTT_3000_EVASION", {})
     _sk_mk = _sk.get("mass_kalkan") if isinstance(_sk, dict) else None
     g1, g2 = st.columns(2)

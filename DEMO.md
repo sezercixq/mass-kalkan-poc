@@ -20,3 +20,7 @@ Sunum bilgisayarında internet güvenilir değilse **mutlaka çevrimdışı dene
 **Sorun olursa:** sayfayı yenileyin (F5); hâlâ olmazsa `python run_pipeline.py` ve ardından yeniden başlatın. Yedek: `outputs/kanit_grafigi.png` ve `outputs/adli_rapor_VAKA_0001.html`.
 
 **Ek:** Canlı İzleme sekmesindeki *Ölçek ve etki hesaplayıcı* "kaç TL kazandırır?" sorusu için; sonuç ölçüm değil, varsayımlara dayalı tahmindir. Red Team sekmesindeki *Neden bu karar?* grafiği açıklanabilirlik sorusuna cevaptır.
+
+
+## Sahne için garanti akış
+Demo modunu açın, **"60 Saniyelik Kasa Demo (Sabit Senaryo)"** düğmesine basın. Rastgelelik yoktur; aynı sayaç ve tohumla her seferinde aynı sonuç çıkar (paket tekrarı → alarm + saha iş emri → SHA-256 mühür, "ZİNCİR BÜTÜN").
