@@ -1,7 +1,7 @@
 # MASS-Kalkan | Sunum iskeleti ve jüri soruları
 
 **Marka:** MASS-Kalkan · *Sayaca değil, fiziğe güven.* · Mergen Ekibi, Ege Üniversitesi Siber Güvenlik MYO
-**Süre varsayımı (21 Aralık 2026 final):** 3 dakikalık net pitch + kısa canlı demo (Demo modu → "60 Saniyelik Kasa Demo"). Slaytları süreye göre kısaltın; her slaytın altındaki cümle konuşma notudur.
+**Süre varsayımı (21 Aralık 2026 final):** 3 dakikalık net pitch + kısa canlı demo (Demo modu). Slaytları süreye göre kısaltın; her slaytın altındaki cümle konuşma notudur.
 
 ## Slayt iskeleti (7 slayt)
 
@@ -26,7 +26,7 @@ Ayrıntı: [DEMO.md](../DEMO.md). Özet: Canlı İzleme → Bölgesel Harita →
 
 **Çözüm ve kanıt.** MASS-Kalkan üç bağımsız kaynağı birlikte okur: sayacın tüketimi, OSOS ağ logu ve trafo enerji dengesi. Bu, TRL 3-4 seviyesinde, uçtan uca çalışan bir proof-of-concept: veri, saldırı simülasyonu, tespit, harita, saha sevki ve adli delil aynı panelde. Tüketim, hava durumu ve resmî tatil verisi gerçek: 800 gerçek Londra hanesi. Saldırıları, OSOS loglarını ve trafo ölçümünü biz simüle ettik ve bunu açıkça söylüyoruz. Trafo gruplarına göre ayrılmış 5 katlı çapraz doğrulamada, yalnızca sayaç tüketimine bakan klasik modelin F1 skoru yüzde 71,9; MASS-Kalkan hibrit modelde yüzde 97,4; kural ve fizik katmanıyla ROBUST füzyonda yüzde 98,1. Yanlış alarm oranı yüzde 0,0 ile 0,1 arasında. Tatilde olan evi saldırgan sanmıyoruz.
 
-**Saha.** Alarm bir ekranda kalmaz: CBS haritasında trafo kapsama alanı ve hane bazında konum görünür, tek tıkla saha ekibine iş emri açılır. Her vaka SHA-256 zincirine mühürlenir; tek bir kilovatsaat değişse zincir bozulur. Bir haneye tıkladığınızda ne olduğu, hangi kanıtın olduğu ve gerçekte ne kadar enerjinin gizlendiği, teknik bilgisi olmayan biri için bile okunabilir bir pencerede açılır. Şimdi bunu tek bir sabit vaka üzerinden, canlı gösteriyoruz.
+**Saha.** Alarm bir ekranda kalmaz: CBS haritasında trafo kapsama alanı ve hane bazında konum görünür, tek tıkla saha ekibine iş emri açılır. Her vaka SHA-256 zincirine mühürlenir; tek bir kilovatsaat değişse zincir bozulur. Bir haneye tıkladığınızda ne olduğu, hangi kanıtın olduğu ve gerçekte ne kadar enerjinin gizlendiği, teknik bilgisi olmayan biri için bile okunabilir bir pencerede açılır. Şimdi bunu canlı gösteriyoruz.
 
 **Dürüst sınır.** Zayıf noktamız SKTT limit kaçırma: ağ izi bırakmaz, recall'ı yüzde 80. Londra verisiyle elde ettiğimiz rakamlar Türkiye'de otomatik geçerli değil; bunu bir dağıtım şirketi verisiyle pilotta ölçmek istiyoruz.
 
@@ -47,7 +47,7 @@ Ayrıntı: [DEMO.md](../DEMO.md). Özet: Canlı İzleme → Bölgesel Harita →
 **Not (önemli):** 21,7 milyon TL gibi toplam etki ya da 27-135 TL/sayaç gibi geri kazanım hesapları **gerçekleşmiş ölçüm değil, varsayımlara dayalı örnek etki senaryosudur** (panelde "Ölçek ve etki hesaplayıcı"). Fiyatlandırma ekibin kararıdır; sahada ölçülmüş müşteri geliri yoktur.
 
 ## Demo akışı
-Ayrıntı: [DEMO.md](../DEMO.md). Önerilen kısa yol: Demo modunu açın → **"60 Saniyelik Kasa Demo (Sabit Senaryo)"**: her seferinde aynı vaka (paket tekrarı, tohum 2026) ile saldırı → alarm, karantina ve saha iş emri → SHA-256 mühür ve "ZİNCİR BÜTÜN" doğrulaması. Zaman kalırsa Canlı İzleme → Örnek vaka galerisi → Canlı saldırı.
+Ayrıntı: [DEMO.md](../DEMO.md). Önerilen kısa yol: Demo modunu açın → Canlı İzleme → Örnek vaka galerisi → Canlı saldırı.
 
 ## 11 jüri sorusu: hızlı cevap kartı
 

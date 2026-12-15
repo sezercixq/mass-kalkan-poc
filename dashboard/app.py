@@ -546,10 +546,6 @@ if DEMO:
         if b2.button("İleri ▶", disabled=_i == len(STORY) - 1, key="story_next", type="primary"):
             S0.story = _i + 1
             st.rerun()
-        st.button("🛡️ 60 Saniyelik Kasa Demo (Sabit Senaryo)", key="vault_btn", width="stretch",
-                  help="Önceden sabitlenmiş tek vaka: saldırı → tespit ve saha sevki → SHA-256 delil mühürü. Rastgelelik yok, her seferinde aynı sonuç.",
-                  on_click=lambda: S0.update(vault_on=True, vault_n=S0.get("vault_n", 0) + 1))
-vault_box = st.container()
 
 tab_live, tab_geo, tab_lab, tab_model, tab_data, tab_for, tab_lim = st.tabs(
     ["📡  Canlı İzleme & Risk Analizi", "🗺️  Bölgesel Risk Haritası", "⚔️  Saldırı Simülasyonu (Red Team)", "🧪  Model & ROBUST Kıyaslama",
@@ -761,83 +757,6 @@ def case_dialog(i, t, region=None, pos=None, dtr_score=None, key_sfx="x"):
     st.caption("Not: saldırı etiketi, başlangıç günü ve \"gerçekte harcanan\" çizgisi simülasyondan gelir. Gerçek sistemde bunlar bilinmez; sistem yalnızca "
                "bildirilen tüketim, ağ logu ve trafo enerji dengesine bakarak karar verir.")
 
-
-VAULT_METER, VAULT_SEED, VAULT_KEY = 520, 2026, "OSOS_PACKET_REPLAY"      # sabit vaka: aynı sayaç, aynı tohum, her seferinde aynı sonuç
-
-
-def vault_demo():
-    """60 sn kasa demo: sabit vaka üzerinden saldırı enjeksiyonu → tespit + karantina + saha sevki → SHA-256 mühür ve zincir doğrulaması.
-    Sayılar canlı kodla hesaplanır (model, öznitelik çıkarımı, vault.seal, verifier.verify_chain); metin sabittir."""
-    i = VAULT_METER
-    with st.container(border=True):
-        h1, h2 = st.columns([5, 1])
-        h1.markdown("#### 🛡️ 60 Saniyelik Kasa Demo · sabit senaryo")
-        if h2.button("Kapat", key="vault_close"):
-            S.vault_on = False
-            st.rerun()
-        st.caption(f"Sabit vaka: mesken sayaç, paket tekrarı (replay), tohum {VAULT_SEED}. Rastgele seçim yok; her çalıştırmada aynı sonuç çıkar. Veri simülasyondur.")
-        slot = st.empty()
-        with slot.status("Senaryo çalışıyor...", expanded=True) as stt:
-            st.write("**1/3 Saldırı enjeksiyonu:** sayacın geçmiş düşük tüketimli paketleri tekrar gönderiliyor (bellekteki kopya)")
-            w = gen.copy_world(clean)
-            sim.inject_attack(w, i, VAULT_KEY, np.random.default_rng(VAULT_SEED))
-            w["dtr"] = gen.build_dtr(w)
-            time.sleep(0.6)
-            st.write("**2/3 Tespit:** tüketim + OSOS ağ logu + trafo enerji dengesi çıkarılıyor, iki model karar veriyor")
-            X = eng.extract_features(w)
-            xi = X.iloc[[i]]
-            p_h = float(models["hybrid"].predict_proba(xi[eng.HYBRID_FEATURES])[0, 1])
-            p_b = float(models["baseline"].predict_proba(xi[eng.CONS_FEATURES])[0, 1])
-            time.sleep(0.6)
-            detected = p_h >= 0.5
-            m = w["meters"].iloc[i]
-            hp = house_pos(w["meters"].dtr_idx.values)[i]
-            region = REG[int(m.dtr_idx) // 10][0]
-            rep_k, tru_k = float(w["reported"][i][W:].sum()), float(w["true"][i][W:].sum())
-            if detected:
-                st.write("**3/3 Delil mühürü:** vaka SHA-256 zincirine yazılıyor, zincir baştan sona doğrulanıyor")
-                pipe = verifier.load_ledger(OUT)
-                prev = pipe[-1]["butunluk_imzasi_sha256"] if pipe else vault.GENESIS
-                x = xi.iloc[0]
-                vec = eng.infer_vector(x)
-                body = vault.build_case_body(w, i, x, vec, p_h, f"KASA_{S.get('vault_n', 1):04d}", VAULT_KEY)
-                rec = vault.seal(body, prev)
-                ok, _, msg = verifier.verify_chain(pipe + [rec])
-                time.sleep(0.6)
-            stt.update(label="Senaryo tamamlandı", state="complete", expanded=False)
-        c1, c2, c3 = st.columns(3)
-        with c1:
-            st.markdown("##### 1 · Saldırı")
-            st.markdown(f"**{m.meter_id}** · {m.dtr_id} · {region}  \nPaket tekrarı: sayaç eski, düşük tüketimli kayıtları yeniden gönderdi.  \n"
-                        f"Gerçek tüketim **{tru_k:.0f} kWh**, merkeze bildirilen **{rep_k:.0f} kWh** (**{max(tru_k - rep_k, 0):.0f} kWh** eksik).")
-        with c2:
-            st.markdown("##### 2 · Tespit ve sevk")
-            st.markdown(card("MASS-Kalkan", f"%{p_h * 100:.0f}", "tüketim + ağ logu + trafo dengesi"), unsafe_allow_html=True)
-            st.markdown(card("Klasik model", f"%{p_b * 100:.0f}", "yalnız sayaç tüketimi"), unsafe_allow_html=True)
-            if detected:
-                st.success(f"Alarm. {max(tru_k - rep_k, 0):.0f} kWh'lık kayıt faturalandırmadan karantinaya alındı.")
-                if not any(d["Hedef"] == m.meter_id for d in S.dispatch):
-                    S.dispatch.append({"İş emri": f"IE-{len(S.dispatch) + 1:04d}", "Zaman": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M:%S"),
-                                       "Hedef": m.meter_id, "Bölge": region, "Konum (simüle)": f"{hp[0]:.5f}, {hp[1]:.5f}", "Skor": int(round(p_h * 100)),
-                                       "Öncelik": "ALARM", "Gerekçe": f"Kasa demo: paket tekrarı, trafo {m.dtr_id}", "Durum": "Sevk edildi"})
-                st.info(f"Saha ekibi iş emri açıldı: {m.meter_id}, konum (simüle) {hp[0]:.4f}, {hp[1]:.4f}.")
-            else:
-                st.error("Bu sabit vakada alarm üretilmedi (PoC sınırlaması). Sabit vaka değişmemişse modeli yeniden eğitmiş olabilirsiniz.")
-        with c3:
-            st.markdown("##### 3 · Delil mühürü")
-            if detected:
-                st.markdown(card("Zincir durumu", "ZİNCİR BÜTÜN" if ok else "ZİNCİR BOZUK", msg, alert=not ok), unsafe_allow_html=True)
-                st.markdown(card("Yeni kaydın SHA-256 özeti", rec["butunluk_imzasi_sha256"][:16] + "…", f"önceki: {rec['onceki_kayit_hash'][:10]}…"), unsafe_allow_html=True)
-                if rec["vaka_no"] not in [r["vaka_no"] for r in S.ledger]:
-                    S.ledger.append(vault.seal(body, S.ledger[-1]["butunluk_imzasi_sha256"] if S.ledger else vault.GENESIS))
-            else:
-                st.info("Alarm yok, delil paketi oluşturulmadı.")
-        st.caption("Not: mühür, depodaki karantina zincirinin sonuna bellekte eklenir ve zincirin tamamı gerçek doğrulama koduyla denetlenir; dosyalara yazılmaz.")
-
-
-with vault_box:
-    if S.get("vault_on"):
-        vault_demo()
 
 
 def meter_detail(L, i, t):
