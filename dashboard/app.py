@@ -486,7 +486,7 @@ def _pct(x):
 _bl, _mk = _M.get("baseline", {}), _M.get("mass_kalkan", {})
 _stats = [(_pct(_bl.get("f1")) + " → " + _pct(_mk.get("f1")), "F1: yalnız tüketim → MASS-Kalkan"),
           (_pct(_mk.get("fpr")), "Yanlış alarm oranı (FPR)"),
-          (_pct(_RM.get("model_B_arti_kural_fizik", {}).get("recall")), "Recall · ROBUST füzyon"),
+          (_pct(_RM.get("model_B_arti_kural_fizik", {}).get("f1")), "F1 · ROBUST füzyon"),
           ("800<small>sayaç</small>", "Gerçek Londra hanesi · 80 trafo"),
           ("4<small>saldırı</small>", "FDIA vektörü · SHA-256 delil zinciri")]
 _cells = "".join(f'<div class="hstat"><div class="v">{v}</div><div class="l">{l}</div></div>' for v, l in _stats)
@@ -614,6 +614,9 @@ def region_table(L, t):
     return pd.DataFrame(rows)
 
 
+DISPATCH_NOTE = "Rol: Dağıtım (DSO) · Karantina SLA: 48 saat insan incelemesi (otomatik fatura iptali yok)"
+
+
 def do_dispatch(r):
     if any(d["Hedef"] == r["DTR"] for d in S.dispatch):
         st.warning(f"{r['DTR']} için iş emri zaten açık.")
@@ -623,7 +626,7 @@ def do_dispatch(r):
                        "Skor": int(r["Skor"]), "Öncelik": r["Seviye"],
                        "Gerekçe": f"{int(r['Alarmlı sayaç'])} alarmlı sayaç, trafo açığı %{r['Trafo açığı %']:.1f}, "
                                   f"{int(r['Siber olay (sayaç)'])} sayaçta siber olay",
-                       "Durum": "Sevk edildi"})
+                       "Durum": "Sevk edildi", "Rol / SLA": DISPATCH_NOTE})
     st.success(f"{r['DTR']} için saha ekibi sevk edildi (iş emri IE-{len(S.dispatch):04d}).")
 
 
@@ -633,7 +636,7 @@ def do_dispatch_house(mid, region, lat, lon, score, label, why):
         return
     S.dispatch.append({"İş emri": f"IE-{len(S.dispatch) + 1:04d}", "Zaman": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M:%S"),
                        "Hedef": mid, "Bölge": region, "Konum (simüle)": f"{lat:.5f}, {lon:.5f}", "Skor": int(score),
-                       "Öncelik": label, "Gerekçe": why, "Durum": "Sevk edildi"})
+                       "Öncelik": label, "Gerekçe": why, "Durum": "Sevk edildi", "Rol / SLA": DISPATCH_NOTE})
     st.success(f"{mid} haneye saha ekibi sevk edildi (iş emri IE-{len(S.dispatch):04d}).")
 
 
@@ -888,8 +891,8 @@ with tab_live:
     with c4:
         S.speed = st.select_slider("Oynatma hızı (saniye/gün)", options=[0.5, 1.0, 1.5, 2.0, 3.0], value=S.speed)
     with c5:
-        S.price = st.number_input("Birim fiyat varsayımı (TL/kWh)", min_value=0.5, max_value=20.0, value=float(S.get("price", 3.0)),
-                                  step=0.5)
+        S.setdefault("price", 3.0)
+        st.number_input("Birim fiyat varsayımı (TL/kWh)", min_value=0.5, max_value=20.0, step=0.5, key="price")
 
     @st.fragment(run_every=(S.speed if S.playing else None))
     def live_panel():
@@ -945,12 +948,18 @@ with tab_live:
             else:
                 per_day = rec_kwh / n_q / n_d                        # karantinaya alınan sayaç başına günlük kayıp (simülasyondan)
                 recall_ = (_M.get("mass_kalkan", {}) or {}).get("recall", 0.95)
+                S.setdefault("calc_n", 1_000_000); S.setdefault("calc_prev", 1.0); S.setdefault("calc_eff", 60)
+                for col, lbl, rate in zip(st.columns(2), ["Senaryo A: Temkinli (%0,3)", "Senaryo B: Orta (%0,8)"], [0.3, 0.8]):
+                    # tablo oranı "sahada doğrulanan kaçak" olduğu için doğrulama %100 (docs/SUNUM.md A/B tablosu)
+                    if col.button(lbl, width="stretch", key=f"calc_preset_{rate}", on_click=S.update,
+                                  kwargs={"calc_n": 1_000_000, "calc_prev": rate, "calc_eff": 100, "price": 3.0}):
+                        st.rerun()                                   # fiyat kutusu fragment dışında: tam yenileme
                 e1, e2, e3 = st.columns(3)
-                n_m = e1.number_input("Toplam sayaç sayısı", 10_000, 100_000_000, 1_000_000, step=100_000,
+                n_m = e1.number_input("Toplam sayaç sayısı", 10_000, 100_000_000, step=100_000, key="calc_n",
                                       help="Dağıtım şirketinin sayaç sayısı. Aydem/Gediz ölçeği için kendi rakamınızı girin.")
-                prev = e2.slider("Sahtecilik yaygınlığı (%)", 0.1, 5.0, 1.0, 0.1,
+                prev = e2.slider("Sahtecilik yaygınlığı (%)", 0.1, 5.0, step=0.1, key="calc_prev",
                                  help="Sayaçların yüzde kaçı saldırıya uğramış? PoC'de %10 kurduk; gerçek oranı bilmiyoruz, varsayımdır.")
-                eff = e3.slider("Sahada doğrulanan alarm oranı (%)", 10, 100, 60, 5,
+                eff = e3.slider("Sahada doğrulanan alarm oranı (%)", 10, 100, step=5, key="calc_eff",
                                 help="Alarmların kaçı saha ekibince doğrulanıp faturaya yansıtılır.")
                 kwh_y = n_m * prev / 100 * recall_ * (eff / 100) * per_day * 365
                 m1, m2, m3 = st.columns(3)
@@ -958,7 +967,7 @@ with tab_live:
                 m2.markdown(card("Yıllık geri kazanılan enerji", f"{tr_(kwh_y)} kWh", f"sayaç başı {per_day:.1f} kWh/gün (simülasyondan)"),
                             unsafe_allow_html=True)
                 m3.markdown(card("Yıllık parasal etki", f"{tr_(kwh_y * price)} TL", f"{price:.1f} TL/kWh"), unsafe_allow_html=True)
-                st.caption("Bu bir ölçekleme tahminidir, ölçüm değildir: sayaç başı kayıp simülasyondaki saldırılardan, yaygınlık ve doğrulama oranı sizin girdiğiniz "
+                st.caption("Bu, varsayıma dayalı örnek etki senaryosudur; ölçüm değildir:sayaç başı kayıp simülasyondaki saldırılardan, yaygınlık ve doğrulama oranı sizin girdiğiniz "
                            "varsayımlardan gelir. Gerçek sonuç, ağdaki gerçek saldırı oranına ve saha doğrulama kapasitesine bağlıdır.")
         st.write("")
 
@@ -1203,7 +1212,7 @@ Trafo ve hane konumları simüledir; gerçek bir dağıtım şirketinde trafo ve
     st.markdown("##### Sevk edilen iş emirleri")
     if S.dispatch:
         dfd = pd.DataFrame(S.dispatch)
-        st.dataframe(dfd, hide_index=True, width="stretch")
+        st.dataframe(dfd, hide_index=True, width="stretch", column_config={"Rol / SLA": st.column_config.TextColumn(width="large")})
         st.download_button("İş emirlerini CSV indir", dfd.to_csv(index=False).encode("utf-8-sig"), "is_emirleri.csv", "text/csv")
     else:
         st.caption("Henüz sevk yok. Bir trafo seçip Saha ekibi sevk et düğmesine basın.")
