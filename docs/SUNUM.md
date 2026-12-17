@@ -3,17 +3,17 @@
 **Marka:** MASS-Kalkan · *Sayaca değil, fiziğe güven.* · Mergen Ekibi, Ege Üniversitesi Siber Güvenlik MYO
 **Süre (21 Aralık 2026 final):** tam 5 dakika; süre dolunca mikrofon kapanır. Aşağıdaki pitch metni 5 dakikanın tamamını kullanır, ayrı canlı demo süresi yoktur: panel (Demo modu) 2:21-2:59 bölümünde sessizce ekranda döner ya da soru-cevapta gösterilir. Her slaytın altındaki cümle konuşma notudur.
 
-## Slayt iskeleti (7 slayt)
+## Slayt iskeleti (7 slayt — 5 dakikalık konuşmayla birebir senkron)
 
-| # | Başlık | İçerik | Konuşma notu |
-|---|---|---|---|
-| 1 | Kapak | Logo, ad, slogan, ekip | "MASS-Kalkan: sayaca değil, fiziğe güven." |
-| 2 | Problem | Akıllı sayaç raporu sahtelenebilir: tüketim düşürme, paket tekrarı (replay), optik port, tarife kaydırma, SKTT 3.000 kWh limit kaçırma | "Sayaç kendi başına doğru söylemeyebilir; hata değil, kasıtlı manipülasyon da var." |
-| 3 | Çözüm | Üç bağımsız kaynak: sayaç tüketimi + OSOS ağ logu + trafo enerji dengesi. Karar delille birlikte SHA-256 zincirine yazılır | "Saldırgan sayacı yalanlayabilir ama trafodaki enerjiyi yalanlayamaz." |
-| 4 | Mimari | README'deki akış şeması (veri, red team, ağ güvenliği, tespit motoru, adli bilişim, panel) | "Her katman bağımsız; model tek karar noktası değil, fizik koruması ve kural motoruyla birleşiyor." |
-| 5 | **Canlı demo** | Panelde Demo modu: canlı izleme, canlı saldırı, delil zinciri | "Şimdi gerçek veriyle çalışan paneli gösteriyoruz." |
-| 6 | Sonuçlar ve dürüst sınırlar | Sadece tüketim F1 %71,4, MASS-Kalkan F1 %98,1, yanlış alarm %0,0 (ROBUST füzyonda F1 %98,8, yanlış alarm %0,1; 800 gerçek sayaç, DTR-gruplu 5 katlı çapraz doğrulama). SKTT recall %85 (ROBUST %95); %15 altı ölçekleme kör nokta; saldırılar, loglar, trafo ölçümü sentetik | "Neyin gerçek, neyin tasarlanmış olduğunu ve zayıf noktamızı biliyoruz." |
-| 7 | Sonraki adım | Dağıtım şirketi verisiyle pilot: gerçek sayaç + trafo saatlik ölçümü + OSOS logu (anonim) | "Bir sonraki adım, tasarım yanlılığını gerçek veriyle test etmek." |
+| # | Süre | Başlık | İçerik | Konuşma notu |
+|---|---|---|---|---|
+| 1 | 0:00–0:35 | Kapak ve Sorun | Logo, ad, slogan, ekip; tüketim düşürme, paket tekrarı (replay), optik port, tarife kaydırma, SKTT 3.000 kWh limit kaçırma | "Sayaca değil, fiziğe güven. Sayaç yalan söyleyebilir; bu kayıp dürüst abonenin faturasını etkiler." |
+| 2 | 0:37–1:19 | Çözüm ve Mimari | Üç bağımsız kaynak (tüketim + OSOS ağ logu + trafo enerji dengesi), kural + fizik koruması, harita ve saha iş emri | "Saldırgan sayacı değiştirebilir ama trafodan geçen enerjiyi değiştiremez." |
+| 3 | 1:19–2:21 | Kanıt ve Dürüst Sınırlar | 800 gerçek Londra sayacı (DTR-gruplu 5 katlı CV): Klasik F1 %71,4 → MASS-Kalkan %98,1 (SKTT %85) → ROBUST %98,8 (SKTT %95, FPR %0,0–%0,1). Gerçek vs. simüle ayrımı; %15 altı kör nokta | "Neyin gerçek, neyin simüle olduğunu ve zayıf noktamızı açıkça biliyoruz." |
+| 4 | 2:21–2:59 | Trafo Fiziği ve Kısıtlar | `r_hist` medyan kayıp katsayısı; çatı GES ters yönlü netleşme, reaktif enerji ve ticari/tarımsal/kayıp abone farklılıkları (panel arka planda döner) | "Trafo dengesi basit toplama değil; fiziksel kısıtları biliyor, pilot denklemine dahil ediyoruz." |
+| 5 | 2:59–3:44 | Adli Bilişim (WORM) ve Rol Ayrımı | SHA-256 zinciri, canlıda WORM + TÜBİTAK/RFC 3161 TSA + yetki ayrılığı; Dağıtım (DSO) vs. Perakende ayrımı; otomatik fatura iptali yok, 48 saat karantina SLA hedefi | "Delil tek elde değiştirilemez; masum abonenin faturasına otomatik dokunulmaz." |
+| 6 | 3:44–4:25 | Risk Planlaması | Veri/hata kontrolü (`data_validation` + 3 katman + shadow-mode), KVKK/regülasyon (anonim `meter_id`, on-prem), erişim kısıtı (açık veri + stres testi), dönüşüme direnç (human-in-the-loop) | "Sahadaki tüm engeller için somut önlemimiz var; son söz her zaman insanda." |
+| 7 | 4:25–5:00 | İş Modeli, A/B Senaryosu ve Pilot | 1 TL/sayaç/yıl sabit lisans (kâr ortaklığı yok); Senaryo A (%0,3 · 13,5M TL) vs. Senaryo B (%0,8 · 38,9M TL) örnek etki tablosu; shadow-mode pilot çağrısı | "Anonim veriyle shadow-mode pilotta, faturaya dokunmadan kendi verinizde birlikte ölçelim." |
 
 ## Demo akışı (Demo modu açıkken panel adım adım yönlendirir)
 Ayrıntı: [DEMO.md](../DEMO.md). Özet: Canlı İzleme → Bölgesel Harita → **Canlı saldırı** → Model kıyaslama → Delil zinciri + tahrifat testi → Sınırlar.
@@ -22,11 +22,11 @@ Ayrıntı: [DEMO.md](../DEMO.md). Özet: Canlı İzleme → Bölgesel Harita →
 
 **[0:00-0:35] Giriş ve sorun**
 
-Sayaca değil, fiziğe güven. Biz Mergen Ekibi, Ege Üniversitesi Siber Güvenlik MYO. Akıllı sayaç, merkeze ne kadar elektrik tükettiğini kendisi bildirir. Peki bu bildirim yanlışsa? Tüketim düşürülebilir, eski paketler tekrar gönderilebilir, optik porttan müdahale edilebilir, tarife saati kaydırılabilir ya da yıllık 3.000 kWh SKTT sınırının altında kalmak için rakam küçültülebilir. İşte MASS-Kalkan, bu sahte veriyi yakalamak için geliştirdiğimiz siber-fiziksel veri bütünlüğü platformu. Bu yalnızca bir yazılım sorunu değil; kayıp ve kaçak, dağıtım şirketinin gelirini, şebeke planlamasını ve sonunda dürüst abonenin faturasını etkiler.
+Sayaca değil, fiziğe güven. Biz Mergen Ekibi, Ege Üniversitesi Siber Güvenlik MYO. Akıllı sayaç tüketimini merkeze kendisi bildirir. Peki bu bildirim yanlışsa? Tüketim düşürülebilir, eski paketler tekrar gönderilebilir, optik porttan müdahale edilebilir, tarife saati kaydırılabilir ya da yıllık 3.000 kWh SKTT sınırının altında kalmak için rakam küçültülebilir. MASS-Kalkan, bu sahte veriyi yakalayan siber-fiziksel veri bütünlüğü platformudur. Kayıp ve kaçak, dağıtım gelirini, şebeke planlamasını ve sonunda dürüst abonenin faturasını etkiler.
 
 **[0:37-1:19] Çözüm**
 
-Fikrimiz basit: tek kaynağa güvenmiyoruz. Üç şeye birlikte bakıyoruz. Birincisi sayacın tüketimi. İkincisi OSOS ağ logu, yani verinin merkeze nasıl geldiği. Üçüncüsü trafo enerji dengesi: mahalleye giren enerji ile sayaçların bildirdiği toplam birbirini tutuyor mu? Saldırgan sayacın raporunu değiştirebilir, ama trafodan geçen enerjiyi değiştiremez. Üstüne kural motoru ve fizik koruması ekliyoruz. Böylece karar tek bir modele bağlı kalmıyor. Türkiye'deki trafo bazlı dağıtım yapısı bu kontrol için doğal bir zemin. Panelde şüpheli hane haritada görünür ve saha ekibine iş emri açılabilir.
+Fikrimiz basit: tek kaynağa güvenmiyoruz. Üç veriye birlikte bakıyoruz: sayaç tüketimi, OSOS ağ logu ve trafo enerji dengesi. Mahalleye giren enerji ile sayaçların bildirdiği toplam tutuyor mu? Saldırgan sayacı değiştirebilir, ama trafodan geçen enerjiyi değiştiremez. Üstüne kural motoru ve fizik koruması ekliyoruz; karar tek modele bağlı kalmıyor. Türkiye'nin trafo bazlı dağıtım yapısı buna doğal zemin sunar. Şüpheli hane haritada görünür, saha ekibine iş emri açılır.
 
 **[1:19-2:21] Kanıt**
 
@@ -36,7 +36,7 @@ Neyin gerçek olduğunu açıkça söylüyoruz. Tüketim, hava durumu ve resmî 
 
 **[2:21-2:59] Trafo fiziği**
 
-Trafo dengesi basit bir toplama işlemi değil. Hatlarda teknik kayıp olur; bunu her trafonun geçmişinden hesapladığımız medyan kayıp katsayısıyla, yani r_hist ile hesaba katıyoruz. Sahada iki zorluk daha var: çatı güneş panelleri şebekeye ters yönlü enerji verir, reaktif enerji de dengeyi etkiler. Bugünkü prototip bu ikisini modellemiyor. Pilotta çift yönlü sayaç netleşmesini ve reaktif ölçümü dengeye ekleyeceğiz. Fizik koruması modelden bağımsız çalışıyor; model kandırılsa bile saha ekibini doğru trafoya yönlendirmeyi amaçlıyor.
+Trafo dengesi basit bir toplama işlemi değil. Hatlarda teknik kayıp olur; bunu her trafonun geçmişinden hesapladığımız medyan kayıp katsayısıyla, yani r_hist ile hesaba katıyoruz. Sahada üç zorluk daha var: çatı güneş panelleri şebekeye ters yönlü enerji verir, reaktif enerji dengeyi etkiler, aynı trafo altındaki ticari, tarımsal ve kayıp aboneler yük profilini değiştirir. Bugünkü prototip bunları modellemiyor. Pilotta çift yönlü sayaç netleşmesini, reaktif ölçümü ve abone grubu ayrımını dengeye ekleyeceğiz. Fizik koruması modelden bağımsız çalışıyor; model kandırılsa bile saha ekibini doğru trafoya yönlendirmeyi amaçlıyor.
 
 **[2:59-3:44] Delil ve saha**
 
@@ -50,7 +50,7 @@ Dört risk için plan yaptık. Birincisi veri ve model hatası: veri doğrulama 
 
 **[4:25-5:00] İş modeli ve kapanış**
 
-Kâr ortaklığı istemiyoruz. Sayaç başına yıllık 1 TL sabit lisans öneriyoruz: bir milyon sayaçta yılda 1 milyon TL. Geri kazanım senaryolarımız ölçüm değil, varsayımdır; gerçek rakamı pilot gösterecek. Sizden istediğimiz şu: bir bölgede, anonim sayaç, trafo ve OSOS verisiyle shadow-mode bir pilot. Böylece başarıyı kendi verinizde, faturaya ve aboneye dokunmadan birlikte ölçeriz. Amacımız ekiplerinizin sınırlı zamanını en riskli adreslere yönlendirmek. Sayaca değil, fiziğe güven. Teşekkürler.
+Kâr ortaklığı istemiyoruz. Sayaç başına yıllık 1 TL sabit lisans öneriyoruz: bir milyon sayaçta yılda 1 milyon TL. Kurum verisi henüz olmadığı için iki örnek varsayım kurduk: temkinli A senaryosunda yüzde 0,3 yakalamayla 13,5 milyon TL, orta B senaryosunda yüzde 0,8 yakalamayla 38,9 milyon TL brüt etki öngörüyoruz; bunlar ölçüm değil varsayımdır, gerçek rakamı pilot gösterecek. Sizden istediğimiz şu: bir bölgede, anonim sayaç, trafo ve OSOS verisiyle shadow-mode bir pilot. Böylece başarıyı kendi verinizde, faturaya ve aboneye dokunmadan birlikte ölçeriz. Sayaca değil, fiziğe güven. Teşekkürler.
 
 > Hedef tempo dakikada yaklaşık 130 kelime. Kronometreyle prova edin; taşarsa önce 2:21-2:59 bölümünü kısaltın, kapanışı kesmeyin. Rakamlar `outputs/metrics.json` ve `outputs/robust_metrics.json` ile aynıdır (yanlış alarm: Model B %0,0, ROBUST %0,1).
 
