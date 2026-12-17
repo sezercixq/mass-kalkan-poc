@@ -160,7 +160,7 @@ button[data-testid="stBaseButton-secondary"]:hover {border-color:#0052CC; color:
 .stButton button {font-weight:600; transition:box-shadow .15s;}
 .stButton button:hover {box-shadow:0 2px 8px rgba(0,82,204,.18);}
 .foot {text-align:center; color:#94A3B8; font-size:.78rem; padding:22px 0 8px 0; border-top:1px solid #E2E8F0; margin-top:28px;}
-/* ---- görsel cila 2: tipografi, hareket, kart ikonları ---- */
+/* ---- görsel cila 2: tipografi, hareket, kartlar ---- */
 html, body, [class*="css"], .stApp {font-family:"Segoe UI","Inter",-apple-system,"Helvetica Neue",Arial,sans-serif; -webkit-font-smoothing:antialiased;}
 .block-container {padding-top:1.2rem; padding-bottom:3rem;}
 h5, [data-testid="stMarkdownContainer"] h5 {font-size:1.02rem !important; font-weight:700 !important; color:#0F172A; margin-top:.6rem;
@@ -178,9 +178,6 @@ h4, [data-testid="stMarkdownContainer"] h4 {font-size:1.2rem !important; font-we
 .hstat .v {font-size:1.7rem;}
 .kpi {position:relative; border-radius:10px; padding:14px 18px;
       background:linear-gradient(180deg,#FFFFFF 0%,#FAFCFF 100%);}
-.kpi .ic {position:absolute; right:14px; top:12px; width:34px; height:34px; border-radius:9px; background:#EFF6FF;
-          display:flex; align-items:center; justify-content:center; font-size:1.05rem;}
-.kpi.alert .ic {background:#FEF2F2;}
 .kpi .vl {font-size:1.9rem; letter-spacing:-.02em;}
 .kpi .lb {letter-spacing:.07em;}
 .chip {border-radius:999px; padding:3px 12px;}
@@ -220,9 +217,9 @@ button[disabled], button[data-testid="stBaseButton-primary"][disabled] {backgrou
 .cmp .thr {position:absolute; left:50%; top:-4px; width:2px; height:20px; background:#DC2626; border-radius:2px;}
 .cmp b {width:62px; text-align:right; font-variant-numeric:tabular-nums;}
 .cmp .cn {font-size:.78rem; color:#64748B; margin-top:4px;}
-.logos {display:flex; align-items:center; gap:20px; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:10px; padding:10px 18px; margin:0 0 10px 0;}
+.logos {display:flex; justify-content:space-between; align-items:center; gap:20px; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:10px; padding:10px 18px; margin:0 0 10px 0;}
 .logos .lt {font-size:.72rem; font-weight:700; letter-spacing:.1em; color:#64748B; text-transform:uppercase; white-space:nowrap;}
-.logos .lrow {display:flex; align-items:center; gap:44px; flex:1; justify-content:center; flex-wrap:wrap;}
+.logos .lrow {display:flex; align-items:center; gap:44px; justify-content:flex-end; flex-wrap:wrap; margin-left:auto;}
 .logos .lg {height:56px; display:flex; align-items:center;}
 .logos img {height:56px !important; width:auto !important; max-width:200px; object-fit:contain; display:block;}
 @keyframes popIn {from {opacity:0; transform:translateY(14px) scale(.97);} to {opacity:1; transform:none;}}
@@ -231,11 +228,6 @@ button[disabled], button[data-testid="stBaseButton-primary"][disabled] {backgrou
 @media (max-width:1100px) {.hstats {grid-template-columns:repeat(2,1fr);} .hero .ht {font-size:1.3rem;}}
 </style>
 """, unsafe_allow_html=True)
-
-
-_ICONS = [("sayaç", "🔌"), ("karantina", "🛡️"), ("klasik", "📉"), ("yanlış", "🎯"), ("kayıp", "💰"), ("kaçan", "⚠️"), ("kritik", "🚨"),
-          ("riskli", "🔥"), ("bölge", "📍"), ("iş emri", "🧰"), ("f1", "📊"), ("karar", "🧠"), ("gerçek", "🔎"), ("vektör", "🧭"),
-          ("enerji", "⚡"), ("parasal", "💸"), ("yakalanan", "✅"), ("recall", "✅"), ("precision", "🎯"), ("toplam", "🧮")]
 
 
 _DEC = re.compile(r"(?<![\d.])(\d+)\.(\d{1,2})(?!\d)")
@@ -247,9 +239,7 @@ def tr_dec(txt):
 
 
 def card(label, value, sub="", alert=False):
-    low = label.lower()
-    ic = next((e for k, e in _ICONS if k in low), "📊")
-    return (f'<div class="kpi{" alert" if alert else ""}"><div class="ic">{ic}</div><div class="lb">{label}</div>'
+    return (f'<div class="kpi{" alert" if alert else ""}"><div class="lb">{label}</div>'
             f'<div class="vl">{tr_dec(value)}</div><div class="sb">{tr_dec(sub)}</div></div>')
 
 
@@ -313,15 +303,18 @@ _MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".svg
 
 @st.cache_resource
 def logo_strip_html():
-    items = []
-    for stem, name in LOGOS:
+    def item(stem, name):
         f = next((q for ext in _MIME for q in [LOGO_DIR / f"{stem}{ext}"] if q.exists()), None)
-        if f:
-            b64 = base64.b64encode(f.read_bytes()).decode()
-            items.append(f'<div class="lg"><img src="data:{_MIME[f.suffix.lower()]};base64,{b64}" alt="{name}" title="{name}"></div>')
-    if not items:
+        if not f:
+            return ""
+        b64 = base64.b64encode(f.read_bytes()).decode()
+        return f'<div class="lg"><img src="data:{_MIME[f.suffix.lower()]};base64,{b64}" alt="{name}" title="{name}"></div>'
+
+    team = item("mergen_logo", "Mergen Ekibi")  # en solda; kurum logoları en sağda
+    partners = "".join(item(stem, name) for stem, name in LOGOS)
+    if not team + partners:
         return ""
-    return ('<div class="logos"><div class="lrow">' + "".join(items) + '</div></div>')
+    return f'<div class="logos">{team}<div class="lrow">{partners}</div></div>'
 
 
 # --------------------------------------------------------------------------- önbellek
@@ -349,7 +342,7 @@ def get_live():
     p_h = models["hybrid"].predict_proba(X[eng.HYBRID_FEATURES])[:, 1]
     p_b = models["baseline"].predict_proba(X[eng.CONS_FEATURES])[:, 1]
     daily_r = w["reported"].sum(2)
-    dow = pd.date_range(gen.START, periods=D).dayofweek.values
+    dow = pd.date_range(gen.START, periods=D).day_of_week.values
     exp = np.zeros_like(daily_r)
     for k in range(7):
         exp[:, dow == k] = daily_r[:, :W][:, dow[:W] == k].mean(1, keepdims=True)
@@ -509,26 +502,26 @@ st.markdown(f"""<div class="hero"><div class="row"><div class="logo"><svg viewBo
 <div class="hstats">{_cells}</div></div>""", unsafe_allow_html=True)
 
 # --------------------------------------------------------------------------- problem · çözüm · kanıt şeridi ve DEMO MODU
-st.markdown("""<div class="pcs">
+st.markdown(f"""<div class="pcs">
 <div class="pc"><div class="pt">PROBLEM</div><div class="pd">Akıllı sayaç raporu sahtelenebilir: tüketim düşürülür, paketler tekrar oynatılır, limit (SKTT 3.000 kWh) aşılmaz görünür. Sayaca tek başına güvenmek yetmez.</div></div>
 <div class="pc"><div class="pt">ÇÖZÜM</div><div class="pd">Üç bağımsız kaynağı birlikte okuruz: sayacın tüketimi, OSOS ağ logu ve trafo enerji dengesi. Karar delille birlikte SHA-256 zincirine yazılır.</div></div>
-<div class="pc"><div class="pt">KANIT</div><div class="pd">800 gerçek Londra hanesinde F1 %71,9 → %97,4, yanlış alarm %0. Saldırılar ve loglar sentetiktir; zayıf noktalarımız açıkça belirtilmiştir.</div></div>
+<div class="pc"><div class="pt">KANIT</div><div class="pd">800 gerçek Londra hanesinde F1 {_pct(_bl.get("f1"))} → {_pct(_mk.get("f1"))}, yanlış alarm {_pct(_mk.get("fpr"))}. Saldırılar ve loglar sentetiktir; zayıf noktalarımız açıkça belirtilmiştir.</div></div>
 </div>""", unsafe_allow_html=True)
 
 STORY_SEC = [60, 40, 60, 40, 40, 30]          # önerilen süre (sn); toplam ≈ 4,5 dk
 STORY = [
-    ("📡 Canlı İzleme & Risk Analizi", "Sorun ve ilk izlenim", "800 gerçek ev, 15 gün. **Başlat**'a basın: sistem alarmı gün gün veriyor, karantinaya alınan kayıp kartlarda birikiyor. Sayacı seçince mavi (bildirilen) ile yeşil (gerçek) çizgi ayrışıyor."),
-    ("🗺️ Bölgesel Risk Haritası", "Alarmdan sahaya", "80 trafo risk skoruyla haritada. Kritik bir trafoyu seçin, **Saha ekibi sevk et**'e basın: alarm iş emrine dönüşüyor. (Konumlar simüle.)"),
-    ("⚔️ Saldırı Simülasyonu (Red Team)", "Canlı saldırı anı", "**⚡ Canlı saldırı başlat**'a basın. Saldırı enjekte edilir, sistem yakalar, delil zincire mühürlenir. Sağdaki grafik kararın hangi kanıta dayandığını gösterir."),
-    ("🧪 Model & ROBUST Kıyaslama", "Sayılarla kanıt", "Yalnız sayacın tüketim verisine (günlük toplam + saatlik dağılım) bakan model F1 %71,9, MASS-Kalkan %97,4. Sayılar DTR-gruplu 5 katlı çapraz doğrulamadan gelir."),
-    ("🔐 Adli Bilişim Kayıtları", "Değiştirilemez delil", "**SHA-256 zincirini doğrula**, sonra **tahrifat testi** ile tek bir kWh değişikliğinin yakalandığını gösterin."),
-    ("⚖️ Sınırlar & Dürüstlük", "Dürüst kapanış", "Neyin gerçek, neyin sentetik olduğunu ve zayıf noktamızı (SKTT, küçük ölçekleme) söyleyin. Sonraki adım: dağıtım şirketi verisiyle pilot."),
+    ("Canlı İzleme & Risk Analizi", "Sorun ve ilk izlenim", "800 gerçek ev, 15 gün. **Başlat**'a basın: sistem alarmı gün gün veriyor, karantinaya alınan kayıp kartlarda birikiyor. Sayacı seçince mavi (bildirilen) ile yeşil (gerçek) çizgi ayrışıyor."),
+    ("Bölgesel Risk Haritası", "Alarmdan sahaya", "80 trafo risk skoruyla haritada. Kritik bir trafoyu seçin, **Saha ekibi sevk et**'e basın: alarm iş emrine dönüşüyor. (Konumlar simüle.)"),
+    ("Saldırı Simülasyonu (Red Team)", "Canlı saldırı anı", "**Canlı saldırı başlat**'a basın. Saldırı enjekte edilir, sistem yakalar, delil zincire mühürlenir. Sağdaki grafik kararın hangi kanıta dayandığını gösterir."),
+    ("Model & ROBUST Kıyaslama", "Sayılarla kanıt", f"Yalnız sayacın tüketim verisine (günlük toplam + saatlik dağılım) bakan model F1 {_pct(_bl.get('f1'))}, MASS-Kalkan {_pct(_mk.get('f1'))}. Sayılar DTR-gruplu 5 katlı çapraz doğrulamadan gelir."),
+    ("Adli Bilişim Kayıtları", "Değiştirilemez delil", "**SHA-256 zincirini doğrula**, sonra **tahrifat testi** ile tek bir kWh değişikliğinin yakalandığını gösterin."),
+    ("Sınırlar & Dürüstlük", "Dürüst kapanış", "Neyin gerçek, neyin sentetik olduğunu ve zayıf noktamızı (SKTT, küçük ölçekleme) söyleyin. Sonraki adım: dağıtım şirketi verisiyle pilot."),
 ]
 S0 = st.session_state
 S0.setdefault("story", 0)
 dm_c1, dm_c2 = st.columns([5, 1.3])
 with dm_c2:
-    DEMO = st.toggle("🎤 Demo modu", key="demo_mode", help="Büyük yazı ve adım adım sunum rehberi")
+    DEMO = st.toggle("Demo modu", key="demo_mode", help="Büyük yazı ve adım adım sunum rehberi")
 if DEMO:
     st.markdown("<style>.hstats,.hs,.pcs,.pill{display:none !important}.hero{padding:14px 24px}.hero .ht{font-size:1.55rem}"
                 ".kpi .vl{font-size:2.3rem !important}.kpi .sb,.kpi .lb{font-size:.92rem !important}"
@@ -540,16 +533,16 @@ if DEMO:
                     f'<div class="st1">{_ttl}</div><div class="st2">Şimdi <b>{_tab}</b> sekmesine geçin.</div></div>', unsafe_allow_html=True)
         st.markdown(_txt)
         b1, b2, _ = st.columns([1.2, 1.2, 3])
-        if b1.button("◀ Geri", disabled=_i == 0, key="story_prev"):
+        if b1.button("Geri", disabled=_i == 0, key="story_prev"):
             S0.story = _i - 1
             st.rerun()
-        if b2.button("İleri ▶", disabled=_i == len(STORY) - 1, key="story_next", type="primary"):
+        if b2.button("İleri", disabled=_i == len(STORY) - 1, key="story_next", type="primary"):
             S0.story = _i + 1
             st.rerun()
 
 tab_live, tab_geo, tab_lab, tab_model, tab_data, tab_for, tab_lim = st.tabs(
-    ["📡  Canlı İzleme & Risk Analizi", "🗺️  Bölgesel Risk Haritası", "⚔️  Saldırı Simülasyonu (Red Team)", "🧪  Model & ROBUST Kıyaslama",
-     "📚  Veri Seti Sözlüğü", "🔐  Adli Bilişim Kayıtları", "⚖️  Sınırlar & Dürüstlük"])
+    ["Canlı İzleme & Risk Analizi", "Bölgesel Risk Haritası", "Saldırı Simülasyonu (Red Team)", "Model & ROBUST Kıyaslama",
+     "Veri Seti Sözlüğü", "Adli Bilişim Kayıtları", "Sınırlar & Dürüstlük"])
 
 
 # =========================================================================== 1) CANLI İZLEME & RİSK ANALİZİ
@@ -781,7 +774,7 @@ def meter_detail(L, i, t):
     lo = W - 7
     hrs = pd.date_range(days[lo], periods=(D - lo) * 24, freq="h")
     rep, tru = w["reported"][i], w["true"][i]
-    dow = days.dayofweek.values
+    dow = days.day_of_week.values
     exp = np.zeros((D, 24))
     for k in range(7):
         exp[dow == k] = rep[:W][dow[:W] == k].mean(0)
@@ -910,7 +903,7 @@ with tab_live:
         if t >= 0:
             d = days_all[W + t]
             hol = "evet" if lw["holiday"][W + t] else "hayır"
-            st.markdown(f'<div class="infobar">Tarih: <b>{d.date()}</b> ({DAY_TR[d.dayofweek]}) &nbsp;|&nbsp; Sıcaklık: '
+            st.markdown(f'<div class="infobar">Tarih: <b>{d.date()}</b> ({DAY_TR[d.day_of_week]}) &nbsp;|&nbsp; Sıcaklık: '
                         f'<b>{lw["temp_min"][W + t]:.1f}-{lw["temp_max"][W + t]:.1f} °C</b> &nbsp;|&nbsp; Resmî tatil: <b>{hol}</b> '
                         f'&nbsp;|&nbsp; Gün {t + 1}/{NW}</div>', unsafe_allow_html=True)
         else:
@@ -991,7 +984,7 @@ with tab_live:
         with left:
             i_sel = S.sel if S.sel is not None else (int(vis.iloc[0].i) if len(vis) else int(ldf.p_mk.idxmax()))
             meter_detail(L, i_sel, t)
-        with st.expander("🎯 Örnek vaka galerisi: her saldırı türünden bir ev (sunum için hızlı yol)"):
+        with st.expander("Örnek vaka galerisi: her saldırı türünden bir ev (sunum için hızlı yol)"):
             st.caption("Bir düğmeye basın: o evin grafiği, açıklaması ve kanıtı açılır. Sonda sistemin hata yaptığı iki örnek de var; dürüstlük için bilerek eklendi.")
             _ex = []
             for _lab, _nm in [("TARIFF_TIME_SHIFT", "Tarife kaydırma"), ("OPTICAL_PORT_TAMPER", "Optik port"), ("OSOS_PACKET_REPLAY", "Paket tekrarı"), ("SKTT_3000_EVASION", "SKTT limit")]:
@@ -1129,7 +1122,7 @@ with tab_geo:
                         f'<div class="msub">Konum (simüle): {hp[hs][0]:.5f}, {hp[hs][1]:.5f} · trafoya bağlı hane</div>'
                         f'<div class="riskbox"><span class="rs">{int(risk_[hs])}</span><span class="chip {cls_}">{lab_}</span></div>',
                         unsafe_allow_html=True)
-            if st.button("🔍 Hane ayrıntı penceresini aç", width="stretch", key="open_house_dlg"):
+            if st.button("Hane ayrıntı penceresini aç", width="stretch", key="open_house_dlg"):
                 _open_house = hs
             if st.button(f"Bu haneye saha ekibi sevk et ({mrow.meter_id})", width="stretch", key="disp_house", disabled=risk_[hs] < 20):
                 do_dispatch_house(mrow.meter_id, r["Bölge"], hp[hs][0], hp[hs][1], risk_[hs], lab_,
@@ -1229,7 +1222,7 @@ with tab_lab:
         S.scn = _ATT[(S.live_n - 1) % len(_ATT)]          # her tıkta sıradaki saldırı türü
         S.live_go = True
 
-    st.button("⚡ Canlı saldırı başlat (tek tık)", type="primary", width="stretch", key="live_btn", on_click=live_attack,
+    st.button("Canlı saldırı başlat (tek tık)", type="primary", width="stretch", key="live_btn", on_click=live_attack,
               help="Sırayla 4 saldırı türünden birini rastgele bir sayaca enjekte eder; sistem analiz eder, saldırı tespit edilirse delil zincire mühürlenir.")
     live_box = st.container()                 # canlı saldırı adımları, düğmenin hemen altında görünür
     res_box = st.container()                  # sonuç, senaryo kartlarının üstünde: tek tıkta ekranda kalır
@@ -1334,7 +1327,7 @@ with tab_lab:
                     st.error("Bu örnekte yanlış alarm üretildi (PoC sınırlaması).")
 
             daily_r, daily_t = w["reported"][i].sum(1), w["true"][i].sum(1)
-            dow = pd.date_range(gen.START, periods=D).dayofweek.values
+            dow = pd.date_range(gen.START, periods=D).day_of_week.values
             exp = np.array([daily_r[:W][dow[:W] == dow[d]].mean() for d in range(D)])
             lo = D - 30
             days = pd.date_range(gen.START, periods=D)[lo:]
@@ -1365,7 +1358,7 @@ with tab_lab:
                                      value=W + (int(first[0]) if len(first) else 0),
                                      format_func=lambda d: str(w["days"][d].date()), key="gunsec")
             tatil = "evet" if w["holiday"][sel_d] else "hayır"
-            st.markdown(f'<div class="infobar">Tarih: <b>{w["days"][sel_d].date()}</b> ({DAY_TR[w["days"][sel_d].dayofweek]}) &nbsp;|&nbsp; Sıcaklık: '
+            st.markdown(f'<div class="infobar">Tarih: <b>{w["days"][sel_d].date()}</b> ({DAY_TR[w["days"][sel_d].day_of_week]}) &nbsp;|&nbsp; Sıcaklık: '
                         f'<b>{w["temp_min"][sel_d]:.1f}-{w["temp_max"][sel_d]:.1f} °C</b> &nbsp;|&nbsp; Resmî tatil: <b>{tatil}</b> &nbsp;|&nbsp; '
                         f'Beklenen {exp[sel_d]:.1f} kWh · Raporlanan {daily_r[sel_d]:.1f} kWh · Gerçek fiziksel {daily_t[sel_d]:.1f} kWh</div>',
                         unsafe_allow_html=True)
@@ -1736,7 +1729,7 @@ with tab_lim:
 - **OSOS/MASS haberleşme logları** ve **trafo (DTR) çıkış ölçümü**; 800 sayaç 80 sanal trafoya biz atadık
 - **Harita konumları** simüledir; Londra verisinde koordinat yoktur""")
     st.markdown("##### Sonuçlar nerede zayıf?")
-    st.markdown(f"""1. **SKTT limit kaçırma en zor vektör:** ağ izi bırakmaz. MASS-Kalkan recall'u {'%' + format(_sk_mk * 100, '.0f') if isinstance(_sk_mk, (int, float)) else '~%80'}; bu kazanç trafoda **saatlik ölçüm** bulunmasına ve ölçüm gürültüsünün sınırlı olmasına bağlıdır. Çok gürültülü ölçümde recall baseline düzeyine (%50) yaklaşır.
+    st.markdown(f"""1. **SKTT limit kaçırma en zor vektör:** ağ izi bırakmaz. MASS-Kalkan recall'u {'%' + format(_sk_mk * 100, '.0f') if isinstance(_sk_mk, (int, float)) else '~%85'}; bu kazanç trafoda **saatlik ölçüm** bulunmasına ve ölçüm gürültüsünün sınırlı olmasına bağlıdır. Çok gürültülü ölçümde recall baseline düzeyine (%50) yaklaşır.
 2. **Küçük ve sabırlı hırsızlık kör noktadır:** %15 ve altı ölçeklemede yakalama hızla düşer (Saldırı Simülasyonu sekmesindeki duyarlılık eğrisi).
 3. **Replay, optik port ve tarife vektörlerinin yüksek recall'u**, sentetik log imzasının ayırt edici olmasına dayanır; gerçek OSOS trafiğinde aynı ayrım garanti değildir.
 4. **Tasarım yanlılığı riski:** saldırıları ve tespiti aynı ekip tasarladı. Eşikleri bilen saldırgan senaryosunda model recall'u %11'e kadar düşer; güvenilir seviye sayaç değil **trafo düzeyinde denetimdir** (ROBUST bölümü).
@@ -1745,6 +1738,48 @@ with tab_lim:
     st.markdown("##### Sonraki adım")
     st.info("Dağıtım şirketinden küçük bir trafo grubunun (gerçek sayaç + trafo saatlik ölçümü + OSOS logu) anonim verisiyle pilot doğrulama. "
             "Bu, tasarım yanlılığını ve ölçüm kalitesi varsayımını doğrudan test eder.")
+
+    with st.container(border=True):
+        st.markdown("##### Risk planlaması ve hata/regülasyon kontrolü (jüri ortak notu)")
+        st.markdown("""| Başlık | PoC'de uygulanan | Canlı sistem hedefi |
+|---|---|---|
+| **Veri kontrolü ve değişkenler** | `ai_security/data_validation.py`: NaN/sonsuz değer, negatif kWh ve 0/1 dışı OSOS logu kritik hatadır, hat durur. Fiziksel üst sınır (25 kWh/saat) aşımı uyarı olarak raporlanır. | Aynı kontroller gerçek OSOS akışının girişinde çalışır. |
+| **Hata payını azaltma** | Tek katman yerine 3 katmanlı füzyon: Model + OSOS Kural + Trafo Fizik Koruması. | Eşik kalibrasyonu gölge modda (shadow-mode) yapılır. |
+| **Regülasyon ve KVKK** | Kişisel veri ve abone adı işlenmez; anonim sayaç kimliği (`meter_id`) kullanılır. | Veriler kurum içi (on-prem) ortamda kalır. |
+| **Erişim kısıtı ve dönüşüme direnç** | Gerçek veri gelmeden önce açık kaynak veri ve simüle stres testi. | Saha ekiplerine "fatura kesme/ceza" değil, "önceliklendirilmiş denetim önerisi" sunulur; karar insandadır (human-in-the-loop). |""")
+
+    with st.container(border=True):
+        st.markdown("##### Trafo dengesi fiziksel kısıtları")
+        st.markdown("""**Denklem:** Raporlanmayan enerji = DTR ölçümü / r_hist − Σ raporlanan tüketim. Burada r_hist, geçmiş dönemdeki DTR / Σ rapor oranının medyanıdır.
+
+| Etken | Denkleme nasıl girer | Durum |
+|---|---|---|
+| **Teknik hat kaybı** | Geçmiş medyan kayıp katsayısı r_hist ile ayrıştırılır. | PoC'de var |
+| **Sabit ölçüm sapması** | Aynı r_hist katsayısının içinde kalır. | PoC'de var |
+| **Çatı GES (ters yönlü üretim)** | Çift yönlü sayaçta çekilen ve verilen enerji netleştirilir; Σ rapor net değer olur. r_hist tek başına güneşe bağlı değişimi karşılamaz. | Canlı sistem hedefi |
+| **Reaktif enerji** | Denklem yalnızca aktif enerji (kWh) üzerinden kurulur; reaktif akışın hat kaybına etkisi yalnızca ortalama düzeyde r_hist içinde kalır. | Ayrı modelleme hedefi |
+| **Tarife/okuma senkronizasyonu** | Trafo ve sayaç okumaları aynı saat damgasına hizalanır; sabit kalan fark r_hist içine girer. | Canlı sistem hedefi |""")
+
+    with st.container(border=True):
+        st.markdown("##### Adli bilişim mimarisi (WORM ve zaman damgası)")
+        st.markdown("""**PoC'de:** kayıtlar SHA-256 hash zinciriyle yerel JSON dosyasında tutulur ve değişiklik zincir doğrulamasında yakalanır. Yerel dosya tek başına inkâr edilemezlik sağlamaz.
+
+**Canlı sistem hedefi:**
+
+| Bileşen | Görevi |
+|---|---|
+| **WORM (Write-Once-Read-Many) merkezi log sunucusu** | Hash zinciri değiştirilemez ortamda saklanır. |
+| **Güvenilir zaman damgası (TSA): TÜBİTAK / RFC 3161** | Kaydın belirtilen anda var olduğunu bağımsız olarak kanıtlar. |
+| **Yetki ayrılığı** | Analist yazar, denetçi doğrular; aynı kişi iki rolü üstlenmez. |""")
+
+    with st.container(border=True):
+        st.markdown("##### Dağıtım ve perakende rol ayrımı, masum abone koruması")
+        st.markdown("""| Taraf | Sorumluluk |
+|---|---|
+| **Dağıtım Şirketi (DSO)** | OSOS, trafo ölçümü, saha kaçak/tahakkuk ve port güvenliği |
+| **Görevli Tedarik / Perakende Şirketi** | Talep tahmini (GÖP), faturalama ve müşteri itiraz süreçleri |
+
+**Karantina SLA'sı (canlı sistem için öneri):** otomatik fatura kesme veya iptal yoktur. Şüpheli kayıt en fazla 48 saat "incelenen kayıt" kuyruğunda tutulur; bu sürede karar verilmezse otomatik olarak normal faturaya döner. Amaç, mevzuat süresinin aşılmasını ve haksız müşteri şikâyetini önlemektir.""")
 
 
 

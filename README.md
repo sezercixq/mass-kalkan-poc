@@ -101,8 +101,8 @@ Kısaca: ev = `meter_id` + `h00…h23` + `tariff`; hava durumu = `temp_min` + `t
 
 | Model | Precision | Recall | F1 | False Positive Rate |
 |---|---|---|---|---|
-| A · Sadece sayaç tüketimi: günlük toplam + saatlik dağılım (baseline) | %75,3 | %68,8 | %71,9 | %2,5 |
-| B · MASS-Kalkan (tüketim + hava/tatil + OSOS + DTR) | **%100,0** | **%95,0** | **%97,4** | **%0,0** |
+| A · Sadece sayaç tüketimi: günlük toplam + saatlik dağılım (baseline) | %74,3 | %68,8 | %71,4 | %2,6 |
+| B · MASS-Kalkan (tüketim + hava/tatil + OSOS + DTR) | **%100,0** | **%96,2** | **%98,1** | **%0,0** |
 | (ablasyon) B, hava/tatil özellikleri olmadan | %100,0 | %96,2 | %98,1 | %0,0 |
 
 | Vektör / grup | Recall (A → B) |
@@ -110,9 +110,11 @@ Kısaca: ev = `meter_id` + `h00…h23` + `tariff`; hava durumu = `temp_min` + `t
 | OSOS_PACKET_REPLAY | %30 → %100 |
 | OPTICAL_PORT_TAMPER | %95 → %100 |
 | TARIFF_TIME_SHIFT | %100 → %100 |
-| SKTT_3000_EVASION | %50 → **%80** |
-| Gerçek tatil → yanlış alarm | 4/28 → 0/28 |
+| SKTT_3000_EVASION | %50 → **%85** |
+| Gerçek tatil → yanlış alarm | 5/28 → 0/28 |
 | Doğal düşüş → yanlış alarm | 8/52 → 0/52 |
+
+> Aşağıdaki dayanıklılık ve duyarlılık rakamları önceki sürüm ölçümüdür (9 Aralık 2026, `outputs/robustness.csv`); yukarıdaki güncel tabloyla birebir karşılaştırılmamalıdır.
 
 **Dayanıklılık** (`python -m detection_engine.hybrid_detector --robustness`, `outputs/robustness.csv`). Varsayılan ölçüm kalitesinde 5 tohum: Model B F1 ort. %96,3 ± 2,3 (en düşük %92,2), SKTT recall ort. %75 (%55–%90), FPR ≈ %0,1; Model A F1 ort. %69,9, FPR %2,0.
 
@@ -140,12 +142,12 @@ Model tek başına bir karar noktası olmamalı: saldırgan eşikleri öğrenip 
 | Veri doğrulama | `data_validation.py` | Şema, NaN/negatif kWh, 0/1 log alanları, fiziksel olarak imkânsız okumalar, trafo kayıp oranı; KRİTİK sorunda hat durur |
 | Yeniden üretilebilir delil | `forensics/evidence_packager.py` | Her delil paketine model SHA-256, veri SHA-256, özellik vektörü ve karar katmanı eklenir |
 
-**Sonuçlar** (`outputs/robust_metrics.json`, `outputs/ai_security_report.json`; bu bölümdeki tüm sayılar saatlik trafo atfı eklendikten sonra yeniden ölçüldü):
+**Sonuçlar** (`outputs/robust_metrics.json`, `outputs/ai_security_report.json`; tohum 2026 satırları güncel ölçümdür; 5 tohum, leave-one-attack-out ve saldırgan senaryosu rakamları `ai_security_report.json` dosyasındaki önceki sürüm ölçümüdür, 9 Aralık 2026):
 
 | | Model B | B + kural + fizik koruması |
 |---|---|---|
-| F1 (tohum 2026) | %97,4 | **%98,1** |
-| SKTT recall (tohum 2026) | %80 | **%90** |
+| F1 (tohum 2026) | %98,1 | **%98,8** |
+| SKTT recall (tohum 2026) | %85 | **%95** |
 | FPR (tohum 2026) | %0,0 | %0,1 |
 | F1, 5 tohum ortalaması (aralık) | %96,3 (92,2–98,1) | **%97,0 (94,3–98,8)** |
 | SKTT recall, 5 tohum ortalaması | %75 | **%85** |
@@ -166,11 +168,11 @@ $env:MASS_KALKAN_MODEL_KEY = "gizli-anahtar"  # (isteğe bağlı) HMAC imzalı m
 ```
 
 ## Dürüst sınırlamalar
-1. **SKTT en zor vektör ve trafo ölçümüne bağımlı** (fizik koruması füzyonuyla %80 → %90, ROBUST bölümü): ağ izi yok; gerçek hanelerin günlük dalgalanması (medyan CV ≈ %25) tüketim tarafından ayrımı zorlaştırır. İlk sürümde günlük atıf yalnızca %35 recall verdi (baseline %50). Trafo çıkışının **saatlik** ölçüldüğü varsayımıyla saatlik regresyon atfı (360 gözlem/trafo) eklenince %80'e çıktı (tohumlar arası %55–%90). Bu kazanç, trafoda saatlik ölçüm bulunması, ölçülmeyen yükün düşük olması ve gürültünün sınırlı olmasına bağlıdır (yukarıdaki duyarlılık tablosu). Gerçek şebekede doğrulanmadı.
+1. **SKTT en zor vektör ve trafo ölçümüne bağımlı** (fizik koruması füzyonuyla %85 → %95, ROBUST bölümü): ağ izi yok; gerçek hanelerin günlük dalgalanması (medyan CV ≈ %25) tüketim tarafından ayrımı zorlaştırır. İlk sürümde günlük atıf yalnızca %35 recall verdi (baseline %50). Trafo çıkışının **saatlik** ölçüldüğü varsayımıyla saatlik regresyon atfı (360 gözlem/trafo) eklenince güncel ölçümde %85'e çıktı (önceki sürümün tohumlar arası aralığı %55–%90). Bu kazanç, trafoda saatlik ölçüm bulunması, ölçülmeyen yükün düşük olması ve gürültünün sınırlı olmasına bağlıdır (yukarıdaki duyarlılık tablosu). Gerçek şebekede doğrulanmadı.
 2. Replay/optik/tarife vektörlerinin yüksek recall'u, **sentetik log imzasının** ayırt edici olmasına dayanır; gerçek OSOS trafiğinde aynı ayrım garanti değildir.
 3. Gerçek olan tüketim ve hava/tatildir; DTR ölçümü, loglar ve saldırılar tasarlanmış katmandır ve aynı ekip tarafından tasarlanmıştır (tasarım yanlılığı riski).
 4. Londra hanehalkı ≠ Türkiye aboneleri; tarife, iklim ve tüketim kültürü farklıdır. Resmî tatil olarak İngiltere takvimi kullanıldı.
-5. **Hava/tatil özelliklerinin ölçülebilir katkısı kalmadı:** saatlik trafo atfı eklenince ablasyonda F1 %98,1 (hava/tatil yok) ve %97,4 (var), fark 1 sayaç ve gürültü düzeyindedir. Hava/tatil bilgisi bu PoC'de başarım artışı değil, açıklanabilirlik ve masum tatil/doğal düşüş etiketlemesi için kullanılıyor. Hava/tatil özelliklerinin SKTT atfı yokken (günlük sürüm) F1'i %86,8 → %89,9 yükselttiği önceki ölçüm de tutarlı bir bulgudur.
+5. **Hava/tatil özelliklerinin ölçülebilir katkısı kalmadı:** saatlik trafo atfı eklenince ablasyonda F1 hava/tatil özellikleri olmadan da varken de %98,1'dir, fark yoktur. Hava/tatil bilgisi bu PoC'de başarım artışı değil, açıklanabilirlik ve masum tatil/doğal düşüş etiketlemesi için kullanılıyor. Hava/tatil özelliklerinin SKTT atfı yokken (günlük sürüm) F1'i %86,8 → %89,9 yükselttiği önceki ölçüm de tutarlı bir bulgudur.
 6. Dashboard aynı 800 gerçek sayacı kullanır (saldırı yerleşimi ve log/DTR gürültüsü farklıdır); başarım rakamları yalnızca çapraz doğrulamadan gelir.
 
 ## Ekip ve GitHub sorumlulukları
