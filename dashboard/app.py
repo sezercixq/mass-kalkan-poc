@@ -222,6 +222,8 @@ button[disabled], button[data-testid="stBaseButton-primary"][disabled] {backgrou
 .logos .lrow {display:flex; align-items:center; gap:44px; justify-content:flex-end; flex-wrap:wrap; margin-left:auto;}
 .logos .lg {height:56px; display:flex; align-items:center;}
 .logos img {height:56px !important; width:auto !important; max-width:200px; object-fit:contain; display:block;}
+.logos .lg-team {height:84px; display:flex; align-items:center;}
+.logos .lg-team img {height:84px !important; width:auto !important; max-width:280px; object-fit:contain; display:block;}
 @keyframes popIn {from {opacity:0; transform:translateY(14px) scale(.97);} to {opacity:1; transform:none;}}
 [data-testid="stDialog"] [role="dialog"] {animation:popIn .3s cubic-bezier(.2,.8,.2,1); border-radius:14px; box-shadow:0 24px 60px rgba(15,23,42,.35);}
 [data-testid="stDialog"] {backdrop-filter:blur(2px);}
@@ -303,14 +305,14 @@ _MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".svg
 
 @st.cache_resource
 def logo_strip_html():
-    def item(stem, name):
+    def item(stem, name, cls="lg"):
         f = next((q for ext in _MIME for q in [LOGO_DIR / f"{stem}{ext}"] if q.exists()), None)
         if not f:
             return ""
         b64 = base64.b64encode(f.read_bytes()).decode()
-        return f'<div class="lg"><img src="data:{_MIME[f.suffix.lower()]};base64,{b64}" alt="{name}" title="{name}"></div>'
+        return f'<div class="{cls}"><img src="data:{_MIME[f.suffix.lower()]};base64,{b64}" alt="{name}" title="{name}"></div>'
 
-    team = item("mergen_logo", "Mergen Ekibi")  # en solda; kurum logoları en sağda
+    team = item("mergen_logo", "Mergen Ekibi", cls="lg-team")  # en solda, belirgin boyutta; kurum logoları en sağda
     partners = "".join(item(stem, name) for stem, name in LOGOS)
     if not team + partners:
         return ""
