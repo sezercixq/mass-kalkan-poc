@@ -13,7 +13,7 @@
 | 4 | 2:21–2:59 | Trafo Fiziği ve Kısıtlar | `r_hist` medyan kayıp katsayısı; çatı GES ters yönlü netleşme, reaktif enerji ve ticari/tarımsal/kayıp abone farklılıkları (panel arka planda döner) | "Trafo dengesi basit toplama değil; fiziksel kısıtları biliyor, pilot denklemine dahil ediyoruz." |
 | 5 | 2:59–3:44 | Adli Bilişim (WORM) ve Rol Ayrımı | SHA-256 zinciri, canlıda WORM + TÜBİTAK/RFC 3161 TSA + yetki ayrılığı; Dağıtım (DSO) vs. Perakende ayrımı; otomatik fatura iptali yok, 48 saat karantina SLA hedefi | "Delil tek elde değiştirilemez; masum abonenin faturasına otomatik dokunulmaz." |
 | 6 | 3:44–4:25 | Risk Planlaması | Veri/hata kontrolü (`data_validation` + 3 katman + shadow-mode), KVKK/regülasyon (anonim `meter_id`, on-prem), erişim kısıtı (açık veri + stres testi), dönüşüme direnç (human-in-the-loop) | "Sahadaki tüm engeller için somut önlemimiz var; son söz her zaman insanda." |
-| 7 | 4:25–5:00 | İş Modeli, A/B Senaryosu ve Pilot | 1 TL/sayaç/yıl sabit lisans (kâr ortaklığı yok); Senaryo A (%0,3 · 13,5M TL) vs. Senaryo B (%0,8 · 38,9M TL) örnek etki tablosu; shadow-mode pilot çağrısı | "Anonim veriyle shadow-mode pilotta, faturaya dokunmadan kendi verinizde birlikte ölçelim." |
+| 7 | 4:25–5:00 | İş Modeli, A/B Senaryosu ve Pilot | 1 TL/sayaç/yıl sabit lisans (kâr ortaklığı yok); Senaryo A (%0,3 · 13,5M TL) vs. Senaryo B (%0,8 · 38,9M TL) örnek etki tablosu; shadow-mode pilot çağrısı | "Anonim veriyle shadow-mode pilotta birlikte ölçelim. Çünkü sayaç yalan söyleyebilir, ama trafo söylemez." |
 
 ## Demo akışı (Demo modu açıkken panel adım adım yönlendirir)
 Ayrıntı: [DEMO.md](../DEMO.md). Özet: Canlı İzleme → Bölgesel Harita → **Canlı saldırı** → Model kıyaslama → Delil zinciri + tahrifat testi → Sınırlar.
@@ -50,7 +50,7 @@ Dört risk için plan yaptık. Birincisi veri ve model hatası: veri doğrulama 
 
 **[4:25-5:00] İş modeli ve kapanış**
 
-Kâr ortaklığı istemiyoruz. Sayaç başına yıllık 1 TL sabit lisans öneriyoruz: bir milyon sayaçta yılda 1 milyon TL. Kurum verisi henüz olmadığı için iki örnek varsayım kurduk: temkinli A senaryosunda yüzde 0,3 yakalamayla 13,5 milyon TL, orta B senaryosunda yüzde 0,8 yakalamayla 38,9 milyon TL brüt etki öngörüyoruz; bunlar ölçüm değil varsayımdır, gerçek rakamı pilot gösterecek. Sizden istediğimiz şu: bir bölgede, anonim sayaç, trafo ve OSOS verisiyle shadow-mode bir pilot. Böylece başarıyı kendi verinizde, faturaya ve aboneye dokunmadan birlikte ölçeriz. Sayaca değil, fiziğe güven. Teşekkürler.
+Kâr ortaklığı istemiyoruz. Sayaç başına yıllık 1 TL sabit lisans öneriyoruz: bir milyon sayaçta yılda 1 milyon TL. Kurum verisi henüz olmadığı için iki örnek varsayım kurduk: temkinli A senaryosunda yüzde 0,3 yakalamayla 13,5 milyon TL, orta B senaryosunda yüzde 0,8 yakalamayla 38,9 milyon TL brüt etki öngörüyoruz; bunlar ölçüm değil varsayımdır, gerçek rakamı pilot gösterecek. Sizden istediğimiz şu: bir bölgede, anonim sayaç, trafo ve OSOS verisiyle shadow-mode bir pilot. Böylece başarıyı kendi verinizde, faturaya ve aboneye dokunmadan birlikte ölçeriz. Çünkü sayaç yalan söyleyebilir, ama trafo söylemez. Teşekkürler.
 
 > Hedef tempo dakikada yaklaşık 130 kelime. Kronometreyle prova edin; taşarsa önce 2:21-2:59 bölümünü kısaltın, kapanışı kesmeyin. Rakamlar `outputs/metrics.json` ve `outputs/robust_metrics.json` ile aynıdır (yanlış alarm: Model B %0,0, ROBUST %0,1).
 
